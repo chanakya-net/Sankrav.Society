@@ -1,0 +1,19 @@
+name: sankrav-society
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: sankrav_society
+      POSTGRES_USER: society
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in src/docker/.env}
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-55432}:5432"
+    volumes:
+      - society-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U society -d sankrav_society"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+volumes:
+  society-data:

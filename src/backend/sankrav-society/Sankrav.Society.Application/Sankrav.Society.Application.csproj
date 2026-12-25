@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Sankrav.Society.Domain/Sankrav.Society.Domain.csproj" />
+    <ProjectReference Include="../../shared/Sankrav.Society.Shared.Contracts/Sankrav.Society.Shared.Contracts.csproj" />
+    <ProjectReference Include="../../shared/Sankrav.Society.Shared.Security/Sankrav.Society.Shared.Security.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="ErrorOr" />
+    <PackageReference Include="Serilog" />
+    <PackageReference Include="FluentValidation" />
+    <PackageReference Include="FluentValidation.DependencyInjectionExtensions" />
+    <PackageReference Include="WolverineFx" />
+    <PackageReference Include="Sankrav.Identity.Contracts" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,5 @@
+@import '@sankrav.society/ui/styles/fonts.css';
+@import '@angular/cdk/overlay-prebuilt.css';
+@import 'tailwindcss';
+@import '@sankrav.society/ui/styles/tokens.css';
+@import '@sankrav.society/ui/styles/base.css';
