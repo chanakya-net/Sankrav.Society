@@ -25,6 +25,7 @@ jobs:
       - run: DOTNET_ENVIRONMENT=Development dotnet run --project sankrav-society/Sankrav.Society.Api --no-launch-profile -c Release -- codegen write
       - run: dotnet build Sankrav.Society.slnx -c Release
       - run: dotnet test --solution Sankrav.Society.slnx -c Release --no-build
+      - run: ../../scripts/quality/login-coverage.sh
 
   frontend:
     runs-on: ubuntu-latest
@@ -44,6 +45,6 @@ jobs:
       - run: bun install --frozen-lockfile
       - run: bun run lint
       - run: bun run build
-      - run: bun run test
+      - run: bun run test --coverage
       - run: bun run playwright install --with-deps chromium --only-shell
       - run: bun run test:appearance
