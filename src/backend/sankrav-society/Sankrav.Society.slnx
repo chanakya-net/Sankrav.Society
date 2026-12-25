@@ -1,0 +1,13 @@
+<Solution>
+  <Project Path="../shared/Sankrav.Society.Shared.Contracts/Sankrav.Society.Shared.Contracts.csproj" />
+  <Project Path="../shared/Sankrav.Society.Shared.Security/Sankrav.Society.Shared.Security.csproj" />
+  <Project Path="../shared/Sankrav.Society.Shared.Web/Sankrav.Society.Shared.Web.csproj" />
+  <Project Path="Sankrav.Society.Domain/Sankrav.Society.Domain.csproj" />
+  <Project Path="Sankrav.Society.Application/Sankrav.Society.Application.csproj" />
+  <Project Path="Sankrav.Society.Infrastructure/Sankrav.Society.Infrastructure.csproj" />
+  <Project Path="Sankrav.Society.Api/Sankrav.Society.Api.csproj" />
+  <Project Path="../tests/sankrav-society/unit/Sankrav.Society.Domain.Unit.Tests/Sankrav.Society.Domain.Unit.Tests.csproj" />
+  <Project Path="../tests/sankrav-society/unit/Sankrav.Society.Application.Unit.Tests/Sankrav.Society.Application.Unit.Tests.csproj" />
+  <Project Path="../tests/sankrav-society/unit/Sankrav.Society.Api.Unit.Tests/Sankrav.Society.Api.Unit.Tests.csproj" />
+  <Project Path="../tests/sankrav-society/Sankrav.Society.Integration.Tests/Sankrav.Society.Integration.Tests.csproj" />
+</Solution>
