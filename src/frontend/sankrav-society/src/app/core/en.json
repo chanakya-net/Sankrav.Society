@@ -5,5 +5,13 @@
   "palette": "Colour palette",
   "light": "Light",
   "dark": "Dark",
-  "system": "System"
+  "system": "System",
+  "welcome": "Welcome",
+  "signIn": "Sign in with Sankrav Identity",
+  "signedIn": "Signed in to Sankrav Society",
+  "signOut": "Sign out of Society",
+  "unavailable": "Sign-in is temporarily unavailable. Please try again.",
+  "failed": "We couldn’t verify this sign-in. Start again in this tab.",
+  "logoutFailed": "Sign-out failed. Please try again.",
+  "intro": "Use your Sankrav account to continue."
 }

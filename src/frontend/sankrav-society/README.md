@@ -27,3 +27,10 @@ bun run test:appearance
 
 Browser tabs use the apartment artwork in `public/icons/install-icon.svg`. Keep `public/favicon.svg` identical
 and export the PNG and ICO fallbacks from that artwork when refreshing the brand kit.
+
+## Login
+
+Serve the Angular build and the Society API at one HTTPS origin. Route /api/auth/* and /auth/identity/*
+to Kestrel and use the Angular fallback for /sign-in and /app. The standalone development server
+has no Identity binding. Browser tests intercept the endpoints locally.
+Run `bun run test --coverage` from src/frontend for the Angular application and shared UI coverage gates (94% across lines, branches, statements and functions).

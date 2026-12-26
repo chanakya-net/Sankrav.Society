@@ -6,6 +6,7 @@ import { provideRouter } from '@angular/router';
 import { provideTransloco, type TranslocoLoader } from '@jsverse/transloco';
 import { provideStore } from '@ngrx/store';
 import { of } from 'rxjs';
+import { sessionReducer } from './core/login';
 import { routes } from './app.routes';
 import en from './core/en.json';
 
@@ -24,7 +25,7 @@ export const appConfig: ApplicationConfig = {
     provideAnimationsAsync(),
     provideHttpClient(),
     provideRouter(routes),
-    provideStore(),
+    provideStore({ session: sessionReducer }),
     provideTransloco({
       config: { availableLangs: ['en'], defaultLang: 'en', prodMode: !isDevMode() },
       loader: TranslationLoader,

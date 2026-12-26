@@ -340,3 +340,6 @@ crash.*.log
 *.pem
 *.key
 appsettings.secrets.json
+
+# Local documentation and research notes
+/docs/

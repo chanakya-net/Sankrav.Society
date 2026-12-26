@@ -79,7 +79,12 @@
           "defaultConfiguration": "development"
         },
         "test": {
-          "builder": "@angular/build:unit-test"
+          "builder": "@angular/build:unit-test",
+          "options": {
+            "runnerConfig": "vitest.config.mjs",
+            "coverageInclude": ["**/src/app/**/*", "**/shared/ui/src/**/*.ts", "**/shared/api/src/**/*.ts"],
+            "coverageThresholds": { "lines": 94, "statements": 94, "branches": 94, "functions": 94 }
+          }
         }
       }
     }
