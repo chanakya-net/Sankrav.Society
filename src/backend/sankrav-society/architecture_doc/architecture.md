@@ -28,8 +28,9 @@ cannot be used. The verifier samples its clock once when the provider answer arr
 
 ## Communities
 
-Identity verifies the person. Society owns community membership and roles. The API checks the
-cookie and runs SessionAccess before dispatch. The handler resolves the local link by the same
+Identity verifies the person. Society owns community membership and roles. The request-scoped
+authorization filter checks the cookie, write antiforgery token and provider status before
+MVC binds any body. It supplies only the verified session hash to community actions. The handler resolves the local link by the same
 session hash after the provider call, inside its operation transaction. No external call runs
 under a lock. A revoked or expired session cannot establish scope. Neither client IDs nor
 Identity claims confer community roles.
@@ -58,6 +59,7 @@ receipt-first insertion. Its transaction ID enables initial inserts only during 
 Community, contact, membership and administrator role commit together. Replay checks current
 membership and returns current detail without restoring an old name.
 
+A rename that updates no row returns a version conflict and rolls back.
 Rename locks session, membership, ordered roles and community in that order. The application
 checks the current role and version before updating the name and incrementing the version.
 Membership and role UPDATE column grants allow FOR SHARE, with RLS denying actual updates.

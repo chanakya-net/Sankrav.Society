@@ -42,7 +42,7 @@ public interface ICommunityStore
     Task<Community[]> ListAsync(CancellationToken ct);
     Task<Community?> FindAsync(Guid id, CancellationToken ct);
     Task InsertAsync(Guid requestId, Guid id, Registration details, byte[] fingerprint, CancellationToken ct);
-    Task RenameAsync(Guid id, string name, CancellationToken ct);
+    Task<bool> RenameAsync(Guid id, string name, CancellationToken ct);
     Task CommitAsync(CancellationToken ct);
 }
 
@@ -137,7 +137,11 @@ public static class CommunityHandler
         }
 
         var name = command.Name.Trim();
-        await store.RenameAsync(command.Id, name, ct);
+        if (!await store.RenameAsync(command.Id, name, ct))
+        {
+            return Errors.Communities.Stale;
+        }
+
         await store.CommitAsync(ct);
         return detail with { Name = name, Version = detail.Version + 1 };
     }

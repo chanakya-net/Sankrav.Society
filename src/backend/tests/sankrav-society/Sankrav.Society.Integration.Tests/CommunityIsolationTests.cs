@@ -64,7 +64,7 @@ public sealed class CommunityIsolationTests(DatabaseFixture fixture) : IClassFix
         {
             Assert.True(await store.LockSessionAsync(await SessionAsync(), result.Value.Id, Ct));
             Assert.Empty(await store.ListAsync(Ct));
-            await Assert.ThrowsAsync<DbUpdateConcurrencyException>(() => store.RenameAsync(result.Value.Id, "Wrong", Ct));
+            Assert.False(await store.RenameAsync(result.Value.Id, "Wrong", Ct));
             var error = await Assert.ThrowsAsync<PostgresException>(() => db.Database.ExecuteSqlRawAsync(
                 "INSERT INTO society.memberships VALUES (society.target_id(),society.actor_id())", Ct));
             Assert.Equal(PostgresErrorCodes.InsufficientPrivilege, error.SqlState);

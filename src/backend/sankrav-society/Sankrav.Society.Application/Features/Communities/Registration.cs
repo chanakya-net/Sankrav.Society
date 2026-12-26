@@ -9,7 +9,7 @@ public sealed record Registration(string Name, string Address, string StateCode,
 {
     public Registration Normalize()
     {
-        var digits = ContactPhone.Replace(" ", "", StringComparison.Ordinal).Replace("-", "", StringComparison.Ordinal);
+        var digits = CompactPhone(ContactPhone);
         return this with
         {
             Name = Name.Trim(),
@@ -18,6 +18,9 @@ public sealed record Registration(string Name, string Address, string StateCode,
             ContactEmail = ContactEmail.Trim()
         };
     }
+
+    internal static string CompactPhone(string value) =>
+        value.Replace(" ", "", StringComparison.Ordinal).Replace("-", "", StringComparison.Ordinal);
 
     public byte[] Fingerprint() => SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(
         new[] { Name, Address, StateCode, PinCode, ContactPhone, ContactEmail }));
@@ -41,12 +44,15 @@ public sealed partial class RegistrationValidator : AbstractValidator<Registrati
             && !value.Any(c => char.IsControl(c) && c is not ('\n' or '\r')));
         RuleFor(x => x.StateCode).Must(States.Contains);
         RuleFor(x => x.PinCode).NotNull().Matches(@"\A[1-9][0-9]{5}\z");
-        RuleFor(x => x.ContactPhone).NotNull().Matches(@"\A(?:\+91[ -]*)?[0-9](?:[ -]*[0-9]){9}\z");
+        RuleFor(x => x.ContactPhone).Must(value => value != null && Phone().IsMatch(Registration.CompactPhone(value)));
         RuleFor(x => x.ContactEmail).Must(value => !string.IsNullOrWhiteSpace(value)
             && !value.Any(char.IsControl)
             && value.Trim().Length <= 254
             && Email().IsMatch(value.Trim()));
     }
+
+    [GeneratedRegex(@"\A(?:\+91)?[0-9]{10}\z")]
+    private static partial Regex Phone();
 
     // Match the form's dot-atom local part and DNS labels. Reject display names and consecutive dots.
     [GeneratedRegex(@"\A(?=.{1,64}@)[A-Za-z0-9!#$%&'*+/=?^_`{|}~-]+(?:\.[A-Za-z0-9!#$%&'*+/=?^_`{|}~-]+)*@" +

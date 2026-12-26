@@ -58,7 +58,7 @@ public sealed class CommunityTests(LoginFixture fixture) : IClassFixture<LoginFi
         using var second = await CreateSut(actor);
         Assert.Empty((await first.GetFromJsonAsync<JsonElement[]>(Route))!);
         var form = Form;
-        var pair = await Task.WhenAll(CreateAsync(first, form), CreateAsync(second, form with { ContactPhone = "+919876543210" }));
+        var pair = await Task.WhenAll(CreateAsync(first, form), CreateAsync(second, form with { ContactPhone = " +91 98765-43210 " }));
         var id = pair[0].Id;
         Assert.Equal(id, pair[1].Id);
         var conflict = await first.PostAsJsonAsync(Route, form with { Address = "Different" });
@@ -124,6 +124,8 @@ public sealed class CommunityTests(LoginFixture fixture) : IClassFixture<LoginFi
         using var anonymous = fixture.CreateClient(new() { BaseAddress = new Uri(LoginFixture.Origin) });
         Assert.Equal(HttpStatusCode.Unauthorized, (await anonymous.GetAsync(Route)).StatusCode);
         using var http = await CreateSut(Guid.NewGuid());
+        using var invalidJson = new StringContent("{", Encoding.UTF8, "application/json");
+        Assert.Equal(HttpStatusCode.Unauthorized, (await anonymous.PostAsync(Route, invalidJson)).StatusCode);
         var malformed = await http.PostAsJsonAsync(Route, new { requestId = "private-value" });
         Assert.Equal(HttpStatusCode.BadRequest, malformed.StatusCode);
         Assert.DoesNotContain("private-value", await malformed.Content.ReadAsStringAsync(), StringComparison.Ordinal);
@@ -132,6 +134,9 @@ public sealed class CommunityTests(LoginFixture fixture) : IClassFixture<LoginFi
         var patch = await http.PatchAsJsonAsync($"{Route}/{Guid.NewGuid()}", new RenameRequest(" ", 0));
         Assert.Equal(HttpStatusCode.BadRequest, patch.StatusCode);
         http.DefaultRequestHeaders.Remove("X-CSRF");
+        var denied = await http.PatchAsJsonAsync($"{Route}/{Guid.NewGuid()}", new { });
+        Assert.Equal(HttpStatusCode.Forbidden, denied.StatusCode);
+        Assert.Equal("Community.Csrf", (await denied.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("code").GetString());
         Assert.Equal(HttpStatusCode.Forbidden, (await http.PostAsJsonAsync(Route, Form)).StatusCode);
         fixture.Client.CheckAsync(Arg.Any<StatusRequest>(), Arg.Any<CancellationToken>())
             .Returns(new StatusCheck([new(false, 1, null)], DateTimeOffset.UtcNow));

@@ -20,6 +20,8 @@ public sealed class RegistrationTests
         Assert.False(validator.Validate(input with { Address = "bad\0address" }).IsValid);
         Assert.False(validator.Validate(input with { StateCode = "IN-ZZ" }).IsValid);
         Assert.False(validator.Validate(input with { PinCode = "000001" }).IsValid);
+        Assert.True(validator.Validate(input with { ContactPhone = " 98765 43210 " }).IsValid);
+        Assert.False(validator.Validate(input with { ContactPhone = null! }).IsValid);
         Assert.False(validator.Validate(input with { ContactPhone = "+442071234567" }).IsValid);
         Assert.False(validator.Validate(input with { ContactEmail = "not-an-email" }).IsValid);
         Assert.False(validator.Validate(input with { ContactEmail = "me@example" }).IsValid);

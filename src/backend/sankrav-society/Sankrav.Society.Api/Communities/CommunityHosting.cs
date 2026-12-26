@@ -13,6 +13,7 @@ internal static class CommunityHosting
         services.AddControllers().ConfigureApiBehaviorOptions(options =>
             options.InvalidModelStateResponseFactory = _ => new BadRequestResult());
         services.AddScoped<SessionAccess>();
+        services.AddScoped<CommunityAccess>();
         services.AddScoped<ICommunityStore, CommunityStore>();
     }
 }

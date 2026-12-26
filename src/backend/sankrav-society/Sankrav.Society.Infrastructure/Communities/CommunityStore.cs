@@ -87,11 +87,6 @@ public sealed class CommunityStore(LoginDatabase db) : ICommunityStore
             """, ct);
     }
 
-    public async Task RenameAsync(Guid id, string name, CancellationToken ct)
-    {
-        if (await db.Database.ExecuteSqlAsync($"UPDATE society.communities SET name={name}, version=version+1 WHERE id={id}", ct) != 1)
-        {
-            throw new DbUpdateConcurrencyException();
-        }
-    }
+    public async Task<bool> RenameAsync(Guid id, string name, CancellationToken ct) =>
+        await db.Database.ExecuteSqlAsync($"UPDATE society.communities SET name={name}, version=version+1 WHERE id={id}", ct) == 1;
 }
