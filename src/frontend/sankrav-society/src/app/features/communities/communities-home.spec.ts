@@ -1,5 +1,6 @@
 import type { CommunityDetail } from '@sankrav.society/api';
 import { HttpErrorResponse } from '@angular/common/http';
+import { TestBed } from '@angular/core/testing';
 import { of, Subject, throwError } from 'rxjs';
 import {
   DETAIL_A,
@@ -10,6 +11,11 @@ import {
   setField,
   setupCommunitiesTest,
 } from '../../../../tests/support/communities-helpers';
+
+afterEach(() => {
+  TestBed.resetTestingModule();
+  document.querySelectorAll('.cdk-overlay-container').forEach(el => el.remove());
+});
 
 it('renders home switcher keyboard navigation, hides Rename for non-admins, and resolves 409 conflicts', async () => {
   const renameMock = vi

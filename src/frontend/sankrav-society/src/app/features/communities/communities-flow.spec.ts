@@ -13,6 +13,11 @@ import {
   setupCommunitiesTest,
 } from '../../../../tests/support/communities-helpers';
 
+afterEach(() => {
+  TestBed.resetTestingModule();
+  document.querySelectorAll('.cdk-overlay-container').forEach(el => el.remove());
+});
+
 it('routes /app to onboarding for 0, home for 1, chooser for many, and shows Retry on outage', async () => {
   const empty = await setupCommunitiesTest({ list: vi.fn(() => of([])) });
   await empty.harness.navigateByUrl('/app');
