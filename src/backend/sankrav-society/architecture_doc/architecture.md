@@ -20,8 +20,48 @@ writers take the exclusive lock first, then block affected bindings and revoke s
 Local logout updates just the targeted session. No network operation runs under the progress lock.
 An independent snapshot cursor repairs missed deliveries. Pending signals retain their ID across retries.
 
-LoginDatabase is the EF Core unit of work. ISessionStore owns the transactional admission operation.
+LoginDatabase is the shared EF Core context. ISessionStore owns the transactional admission operation.
 There are no tracked login entities to map. The migration defines each table and the SQL projections
 produce read models. Use PostgreSQL 15 or newer for NULLS NOT DISTINCT. A local expiry check is
 performed separately before and after the provider round trip so a session expiring during the call
 cannot be used. The verifier samples its clock once when the provider answer arrives.
+
+## Communities
+
+Identity verifies the person. Society owns community membership and roles. The API checks the
+cookie and runs SessionAccess before dispatch. The handler resolves the local link by the same
+session hash after the provider call, inside its operation transaction. No external call runs
+under a lock. A revoked or expired session cannot establish scope. Neither client IDs nor
+Identity claims confer community roles.
+
+Each operation sets actor and target transaction-locally. Discovery reads only the actor's
+memberships and roles via an invoker-rights view. Detail and rename specify a single target.
+EF maps the directory as a keyless projection. Compiled queries retain no actor, session or
+DbContext. Contact data is insert-only for the runtime and never joins the directory.
+A tab selects a community by requesting its URL. There is no mutable session-wide selection.
+
+| Request | Authorization and result |
+| --- | --- |
+| GET /api/communities | Own memberships, ordered by name then UUID. Return id, name and roles. |
+| GET /api/communities/{id} | Members receive the same fields plus version and canRename. Missing and inaccessible IDs both yield 404. |
+| POST /api/communities | Any verified session can register with requestId, name, address, stateCode, pinCode, contactPhone and contactEmail. Return 201 with current detail on creation or identical replay. |
+| PATCH /api/communities/{id} | Administrator for this community only. Accept name and expected version and return updated detail. |
+
+Both writes require the login antiforgery header. Reject malformed fields with 400, invalid
+sessions with 401, failed CSRF or missing administrator permission with 403, conflicting
+replays or stale versions with 409 and unavailable verification/storage with 503.
+
+Creation takes a shared session lock then a non-key update lock on the actor link to serialize
+retries across sessions. The actor/request receipt fingerprints the six normalized fields in
+fixed order. A fresh receipt reserves a server-generated UUID. The deferred reference permits
+receipt-first insertion. Its transaction ID enables initial inserts only during that transaction.
+Community, contact, membership and administrator role commit together. Replay checks current
+membership and returns current detail without restoring an old name.
+
+Rename locks session, membership, ordered roles and community in that order. The application
+checks the current role and version before updating the name and incrementing the version.
+Membership and role UPDATE column grants allow FOR SHARE, with RLS denying actual updates.
+Keep this order for future membership operations. Neither community operation takes the login
+progress lock. Future flat keys and policies must include the community.
+
+See the [community performance measurements](community-performance.md) for query selection and workload limitations.

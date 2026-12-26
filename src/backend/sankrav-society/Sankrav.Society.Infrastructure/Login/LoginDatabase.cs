@@ -5,6 +5,12 @@ namespace Sankrav.Society.Infrastructure.Login;
 // Explicit SQL keeps conditional writes atomic across API replicas.
 public sealed class LoginDatabase(DbContextOptions<LoginDatabase> options) : DbContext(options)
 {
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
+        ArgumentNullException.ThrowIfNull(modelBuilder);
+        modelBuilder.ApplyConfiguration(new Communities.DirectoryMapping());
+    }
+
     internal async Task BlockAsync(string? sub, string? sid, long? through, long? below, CancellationToken ct)
     {
         await Database.ExecuteSqlAsync($"""

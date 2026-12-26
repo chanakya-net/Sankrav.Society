@@ -1,0 +1,15 @@
+using ErrorOr;
+
+namespace Sankrav.Society.Application.Common.Errors;
+
+public static partial class Errors
+{
+    public static class Communities
+    {
+        public static Error Csrf => Error.Forbidden("Community.Csrf", "Refresh the form.");
+        public static Error Missing => Error.NotFound("Community.Missing", "Community unavailable.");
+        public static Error Denied => Error.Forbidden("Community.Denied", "Administrator access required.");
+        public static Error Stale => Error.Conflict("Community.Stale", "Refresh the community.");
+        public static Error Reused => Error.Conflict("Community.Reused", "Request already used.");
+    }
+}

@@ -19,7 +19,7 @@ public sealed class LoginFixture : WebApplicationFactory<Program>, IAsyncLifetim
     public const string Issuer = "https://issuer.test";
     public const string Receiver = "https://receiver.test";
     public const string Subject = "smoke";
-    private readonly DatabaseFixture _database = new();
+    public DatabaseFixture Database { get; } = new();
     private readonly DirectoryInfo _keys = Directory.CreateTempSubdirectory();
     public IProductIdentityClient Client { get; } = Substitute.For<IProductIdentityClient>();
     public IIdentityProtocolClient Protocol { get; } = Substitute.For<IIdentityProtocolClient>();
@@ -30,7 +30,7 @@ public sealed class LoginFixture : WebApplicationFactory<Program>, IAsyncLifetim
     public TaskCompletionSource Retried { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
     public async ValueTask InitializeAsync()
     {
-        await _database.InitializeAsync();
+        await Database.InitializeAsync();
         await Services.GetRequiredService<IdentityRuntime>().RefreshAsync(CancellationToken.None);
     }
 
@@ -44,7 +44,7 @@ public sealed class LoginFixture : WebApplicationFactory<Program>, IAsyncLifetim
         string key = Path.Combine(_keys.FullName, "key.pem");
         File.WriteAllText(cert, certificate.ExportCertificatePem());
         File.WriteAllText(key, rsa.ExportPkcs8PrivateKeyPem());
-        builder.UseSetting("ConnectionStrings:Society", _database.ConnectionString);
+        builder.UseSetting("ConnectionStrings:Society", Database.Runtime);
         builder.UseSetting("Login:Issuer", Issuer);
         builder.UseSetting("Login:Publisher", "https://publisher.test");
         builder.UseSetting("Login:Workload", "society-api");
@@ -69,7 +69,7 @@ public sealed class LoginFixture : WebApplicationFactory<Program>, IAsyncLifetim
     public override async ValueTask DisposeAsync()
     {
         await base.DisposeAsync();
-        await _database.DisposeAsync();
+        await Database.DisposeAsync();
         _keys.Delete(true);
     }
 

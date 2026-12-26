@@ -1,3 +1,4 @@
+using Sankrav.Society.Api.Communities;
 using System.Security.Cryptography.X509Certificates;
 using Sankrav.Society.Api.Login;
 using FluentValidation;
@@ -8,7 +9,7 @@ using Sankrav.Society.Shared.Web.Messaging;
 using Wolverine;
 
 var builder = WebApplication.CreateBuilder(args);
-builder.Services.AddControllers();
+builder.Services.AddCommunityApi();
 var login = builder.Configuration.GetSection("Login");
 using var certificate = login.Exists()
     ? X509Certificate2.CreateFromPemFile(login.Required("Certificate"), login.Required("PrivateKey"))

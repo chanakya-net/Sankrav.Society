@@ -16,7 +16,7 @@ public sealed class LoginTests
         var now = DateTimeOffset.UtcNow;
         var valid = new VerifiedSession(now, now.AddMinutes(1));
         checks.VerifyAsync(user, ct).Returns(Task.FromResult<ErrorOr.ErrorOr<VerifiedSession>>(valid));
-        Assert.True((await LoginHandler.Handle(new ReadSession("s"), store, checks, ct)).IsError);
+        Assert.True((await LoginHandler.Handle(new ReadSession("s"), store, new SessionAccess(store, checks), ct)).IsError);
         Assert.True((await LoginHandler.Handle(new OpenSession(user, "s"), store, checks, ct)).IsError);
     }
 

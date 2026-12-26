@@ -263,6 +263,7 @@ docs/superpowers/
 docs/reviews/
 # Wolverine handler code written by `codegen write`; always regenerated, never committed.
 src/backend/sankrav-society/Sankrav.Society.Api/Internal/Generated/
+src/backend/sankrav-society/Sankrav.Society.Infrastructure/Internal/Generated/CompiledModel/
 coverage-report/
 coveragereport/
 opencode.json
