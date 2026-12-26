@@ -14,7 +14,24 @@ function setup() {
   return { registry, run, entry, press };
 }
 
-afterEach(() => vi.restoreAllMocks());
+const originalScrollIntoView = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'scrollIntoView');
+
+beforeEach(() => {
+  Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', {
+    configurable: true,
+    writable: true,
+    value: vi.fn(),
+  });
+});
+
+afterEach(() => {
+  if (originalScrollIntoView) {
+    Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', originalScrollIntoView);
+  } else {
+    Reflect.deleteProperty(HTMLElement.prototype, 'scrollIntoView');
+  }
+  vi.restoreAllMocks();
+});
 
 it('groups commands, formats keys and cleans up replaced entries', () => {
   const { registry, run, entry } = setup();

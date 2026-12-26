@@ -1,24 +1,2 @@
 <ib-form-section-styles />
-<main *transloco="let t" class="mx-auto grid max-w-xl gap-8 px-4 py-12">
-  <h1 class="px-2">
-    <img
-      class="w-full max-w-xs"
-      [src]="theme.isDark() ? 'brand/logo-on-dark.svg' : 'brand/logo.svg'"
-      [alt]="t('appName')"
-    />
-  </h1>
-  <router-outlet />
-  <ib-card [title]="t('appearance')">
-    <div class="py-2">
-      <ib-theme-toggle
-        mode="segmented"
-        [ariaLabel]="t('appearance')"
-        [modeLabel]="t('mode')"
-        [paletteLabel]="t('palette')"
-        [lightLabel]="t('light')"
-        [darkLabel]="t('dark')"
-        [systemLabel]="t('system')"
-      />
-    </div>
-  </ib-card>
-</main>
+<router-outlet />

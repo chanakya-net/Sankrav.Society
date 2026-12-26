@@ -22,7 +22,7 @@ jobs:
         with:
           global-json-file: src/backend/global.json
       - run: (cd ../../eng/identity && sha256sum -c SHA256SUMS)
-      - run: DOTNET_ENVIRONMENT=Development dotnet run --project sankrav-society/Sankrav.Society.Api --no-launch-profile -c Release -- codegen write
+      - run: ./generate-release.sh
       - run: dotnet build Sankrav.Society.slnx -c Release
       - run: dotnet test --solution Sankrav.Society.slnx -c Release --no-build
       - run: ../../scripts/quality/login-coverage.sh

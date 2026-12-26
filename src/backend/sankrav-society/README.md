@@ -16,12 +16,12 @@ See [architecture](architecture_doc/architecture.md) for dependency rules.
 Development compiles handlers at runtime. Production requires static handlers. From src/backend, generate them before building or publishing for production.
 
 ```sh
-DOTNET_ENVIRONMENT=Development dotnet run --project sankrav-society/Sankrav.Society.Api --no-launch-profile -c Release -- codegen write
+./generate-release.sh
 dotnet build Sankrav.Society.slnx -c Release
 ```
 
-Regenerate after handler changes. Generated code stays out of Git. The health probe exercises in-process dispatch.
-Register application validators through assembly scanning. External transports and database connections are not configured.
+Regenerate after handler or model changes. The script restores the local EF tool and regenerates both Wolverine handlers and the EF compiled model. Generated code stays out of Git. The health probe exercises in-process dispatch.
+Register application validators through assembly scanning. No external message transport is configured.
 
 NuGet.Config maps the Sankrav Identity preview packages to eng/identity. Verify their SHA256SUMS before upgrading.
 The package references provide the client libraries. Sign-in still requires application configuration.
@@ -52,3 +52,23 @@ Without Login configuration the health probe remains available and login request
 The integration suite runs a disposable PostgreSQL 17 container and simulated Identity endpoints.
 Run `../../scripts/quality/login-coverage.sh` for the 94% aggregate line, branch and method gates
 across all four test projects in Debug with portable symbols. Generated Wolverine and compiler output are excluded.
+
+## Apartment communities
+
+Apply 001 first. For an existing login deployment, run the following once against its database
+with the migration owner, replacing `society_runtime` with the API's restricted login role.
+
+```sh
+psql -v ON_ERROR_STOP=1 -f migrations/002_communities.sql
+psql -v ON_ERROR_STOP=1 -v runtime=society_runtime -f migrations/002_communities_grants.sql
+```
+
+Keep the runtime role separate from the migration owner. It must have neither superuser
+nor BYPASSRLS privileges. Do not use blanket grants for the society schema. The tests apply
+the same grant script. Route the public HTTPS prefix `/api/communities` to the API including
+child paths and PATCH. Leave `/app/**` to the Angular fallback. Ship the database before the API
+and the API before the web build. The older login build can run with the additive schema in place.
+
+Run `./generate-release.sh` before the Release checks above to exercise the compiled EF model.
+The coverage command also covers community code. Use disposable PostgreSQL and synthetic
+Identity for local tests. Never seed development accounts in a deployed database.

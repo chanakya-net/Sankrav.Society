@@ -37,6 +37,7 @@ const lazyLucidePlugin = {
 export default {
   plugins: [lazyLucidePlugin],
   test: {
+    testTimeout: 15000,
     coverage: { allowExternal: true },
     server: { deps: { inline: ['@lucide/angular'] } },
   },

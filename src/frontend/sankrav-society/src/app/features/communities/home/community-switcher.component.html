@@ -1,0 +1,92 @@
+<ng-container *transloco="let t">
+  <button
+    #triggerEl
+    #origin="cdkOverlayOrigin"
+    cdkOverlayOrigin
+    type="button"
+    class="switcher-trigger"
+    aria-haspopup="menu"
+    [attr.aria-label]="t('communities.actions.switchCommunity')"
+    [attr.aria-expanded]="open()"
+    [disabled]="disabled()"
+    (click)="toggle()"
+  >
+    <svg lucideBuilding2 [size]="16" class="switcher-trigger__icon shrink-0" aria-hidden="true" />
+    <span class="switcher-trigger__name">{{ currentName() }}</span>
+    <svg lucideChevronDown [size]="15" class="shrink-0" aria-hidden="true" />
+  </button>
+
+  <ng-template
+    cdkConnectedOverlay
+    [cdkConnectedOverlayOrigin]="origin"
+    [cdkConnectedOverlayOpen]="open()"
+    [cdkConnectedOverlayPositions]="positions"
+    [cdkConnectedOverlayHasBackdrop]="true"
+    cdkConnectedOverlayBackdropClass="cdk-overlay-transparent-backdrop"
+    (backdropClick)="close(true)"
+    (detach)="close(false)"
+  >
+    <div
+      class="ib-autocomplete__panel ib-select-panel w-80 max-w-[calc(100vw-1.5rem)] p-1.5"
+      role="menu"
+      tabindex="-1"
+      [attr.aria-label]="t('communities.home.switcherLabel')"
+      (keydown)="onMenuKeydown($event)"
+    >
+      @if (store.listStatus() === 'loading' && items().length === 0) {
+        <div class="switcher-status flex items-center justify-between gap-2 px-3 py-2.5 text-sm" role="status" aria-live="polite">
+          <span class="ib-spinner" aria-hidden="true"></span>
+          <span>{{ t('communities.home.switcherLoading') }}</span>
+        </div>
+      } @else if (store.listStatus() === 'error') {
+        <div class="switcher-status switcher-status--error flex items-center justify-between gap-2 px-3 py-2.5 text-sm" role="alert">
+          <span>{{ t('communities.home.switcherError') }}</span>
+          <button type="button" ibButton variant="danger-soft" size="sm" (click)="retryList()">
+            {{ t('communities.actions.retry') }}
+          </button>
+        </div>
+      } @else {
+        <div class="ib-select-list">
+          @for (item of items(); track item.id) {
+            <button
+              #menuItem
+              type="button"
+              role="menuitem"
+              class="ib-select-item switcher-item w-full text-start"
+              [attr.aria-current]="item.isCurrent ? 'true' : null"
+              (click)="selectCommunity(item.id)"
+            >
+              <span class="grid min-w-0 flex-1 grid-cols-1 gap-0.5">
+                <span class="switcher-item__name min-w-0 font-semibold">{{ item.name }}</span>
+                @if (item.reference; as ref) {
+                  <span class="switcher-item__ref ib-num text-xs">{{ t('communities.list.reference', { ref }) }}</span>
+                }
+              </span>
+              @if (item.isCurrent) {
+                <svg lucideCheck [size]="14" class="ib-select-item__check shrink-0" aria-hidden="true" />
+              }
+            </button>
+          }
+        </div>
+      }
+
+      <div class="switcher-divider mx-1 my-1 h-px" role="separator"></div>
+
+      <div class="ib-select-list">
+        <button #menuItem type="button" role="menuitem" class="ib-select-item switcher-item w-full text-start" (click)="openAllCommunities()">
+          <span class="inline-flex items-center gap-2">
+            <svg lucideLayoutGrid [size]="15" aria-hidden="true" />
+            <span>{{ t('communities.actions.allCommunities') }}</span>
+          </span>
+        </button>
+
+        <button #menuItem type="button" role="menuitem" class="ib-select-item switcher-item w-full text-start" (click)="openAddApartment()">
+          <span class="switcher-item__action--primary inline-flex items-center gap-2 font-semibold">
+            <svg lucidePlus [size]="15" aria-hidden="true" />
+            <span>{{ t('communities.actions.addApartment') }}</span>
+          </span>
+        </button>
+      </div>
+    </div>
+  </ng-template>
+</ng-container>

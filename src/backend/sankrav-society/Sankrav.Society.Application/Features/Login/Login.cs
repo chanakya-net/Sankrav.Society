@@ -69,18 +69,12 @@ public static class LoginHandler
     }
 
     public static async Task<ErrorOr<Success>> Handle(
-        ReadSession query, ISessionStore store, ISessionVerifier verifier, CancellationToken ct)
+        ReadSession query, ISessionStore store, SessionAccess access, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(query);
         ArgumentNullException.ThrowIfNull(store);
-        var identity = await store.FindAsync(query.Hash, ct);
-        if (identity is null)
-        {
-            return Errors.Login.Invalid;
-        }
-
-        ArgumentNullException.ThrowIfNull(verifier);
-        var status = await verifier.VerifyAsync(identity, ct);
+        ArgumentNullException.ThrowIfNull(access);
+        var status = await access.CheckProviderAsync(query.Hash, ct);
         if (status.IsError)
         {
             return status.FirstError;

@@ -1,0 +1,386 @@
+<div *transloco="let t" class="app-shell flex w-full min-w-0">
+  <aside
+    class="shell-sidebar flex flex-col"
+    [class.is-collapsed]="sidebarCollapsed()"
+    [attr.aria-label]="t('communities.shell.sidebarLabel')"
+  >
+    <div class="shell-sidebar-brand flex items-center justify-between gap-2 px-3 py-2">
+      <a class="flex min-w-0 items-center no-underline" [routerLink]="brandTarget()">
+        @if (sidebarCollapsed()) {
+          <img class="shell-symbol block" src="brand/symbol.svg" [alt]="t('appName')" width="28" height="28" />
+        } @else {
+          <img
+            class="shell-wordmark"
+            [src]="theme.isDark() ? 'brand/logo-on-dark.svg' : 'brand/logo.svg'"
+            [alt]="t('appName')"
+          />
+        }
+      </a>
+
+      <button
+        type="button"
+        ibButton
+        variant="ghost"
+        size="icon"
+        [attr.aria-label]="t(sidebarCollapsed() ? 'communities.shell.expandSidebar' : 'communities.shell.collapseSidebar')"
+        [attr.title]="t(sidebarCollapsed() ? 'communities.shell.expandSidebar' : 'communities.shell.collapseSidebar')"
+        (click)="toggleSidebar()"
+      >
+        @if (sidebarCollapsed()) {
+          <svg lucidePanelLeftOpen [size]="18" aria-hidden="true" />
+        } @else {
+          <svg lucidePanelLeftClose [size]="18" aria-hidden="true" />
+        }
+      </button>
+    </div>
+
+    <div class="px-2.5 pt-3 pb-1">
+      <a
+        ibButton
+        variant="primary"
+        class="shell-cta-btn"
+        [class.is-collapsed]="sidebarCollapsed()"
+        routerLink="/app/communities/new"
+        [state]="createReturnState()"
+        [attr.aria-current]="isCreateRoute() ? 'page' : null"
+        [attr.title]="sidebarCollapsed() ? t('communities.actions.addApartment') : null"
+        [attr.aria-label]="sidebarCollapsed() ? t('communities.actions.addApartment') : null"
+      >
+        <svg lucidePlus [size]="16" aria-hidden="true" />
+        @if (!sidebarCollapsed()) {
+          <span>{{ t('communities.actions.addApartment') }}</span>
+        }
+      </a>
+    </div>
+
+    <div class="flex min-h-0 flex-1 flex-col overflow-hidden">
+      <nav class="sidebar-nav flex flex-1 flex-col gap-1 overflow-y-auto px-2.5 py-2" [attr.aria-label]="t('communities.shell.navLabel')">
+        @if (!sidebarCollapsed()) {
+          <span class="sidebar-nav__heading px-2 py-1 text-xs font-semibold">{{ t('communities.shell.communitiesSection') }}</span>
+        }
+
+        @if (activeHome(); as active) {
+          <a
+            class="sidebar-link flex w-full items-center gap-2 p-2 text-sm font-medium is-active"
+            [routerLink]="['/app/communities', active.id]"
+            aria-current="page"
+            [attr.title]="sidebarCollapsed() ? t('communities.shell.communityHome') : null"
+          >
+            <svg lucideHouse [size]="17" class="sidebar-link__icon shrink-0" aria-hidden="true" />
+            @if (!sidebarCollapsed()) {
+              <span class="min-w-0 flex-1 truncate">{{ t('communities.shell.communityHome') }}</span>
+            }
+          </a>
+        }
+
+        <a
+          class="sidebar-link flex w-full items-center gap-2 p-2 text-sm font-medium"
+          [class.is-active]="isListRoute()"
+          routerLink="/app/communities"
+          [attr.aria-current]="isListRoute() ? 'page' : null"
+          [attr.title]="sidebarCollapsed() ? t('communities.shell.myCommunities') : null"
+        >
+          <svg lucideLayoutGrid [size]="17" class="sidebar-link__icon shrink-0" aria-hidden="true" />
+          @if (!sidebarCollapsed()) {
+            <span class="min-w-0 flex-1 truncate">{{ t('communities.shell.myCommunities') }}</span>
+          }
+        </a>
+      </nav>
+
+      <div class="sidebar-profile shrink-0 px-2.5 py-2" [class.is-collapsed]="sidebarCollapsed()">
+        <brn-popover
+          align="start"
+          [sideOffset]="8"
+          [role]="null"
+          [attachTo]="accountTrigger"
+          [state]="accountMenuOpen() ? 'open' : 'closed'"
+          (stateChanged)="onAccountPopoverState($event)"
+          (closed)="accountMenuOpen.set(false)"
+        >
+          <button
+            #accountTrigger
+            brnPopoverTrigger
+            type="button"
+            class="profile-trigger flex w-full items-center gap-2.5 px-2 py-1.5 text-left"
+            aria-haspopup="dialog"
+            [attr.aria-expanded]="accountMenuOpen()"
+            [attr.aria-label]="t('communities.shell.accountMenuLabel')"
+            [attr.title]="sidebarCollapsed() ? t('communities.shell.accountMenuLabel') : null"
+          >
+            <span class="profile-avatar inline-flex shrink-0 items-center justify-center text-xs font-bold" aria-hidden="true">SS</span>
+            @if (!sidebarCollapsed()) {
+              <span class="flex min-w-0 flex-1 flex-col">
+                <strong class="truncate text-sm font-semibold">{{ t('communities.shell.accountTitle') }}</strong>
+                <span class="profile-caption text-xs">{{ t('communities.shell.accountSubtitle') }}</span>
+              </span>
+              <svg lucideChevronsUpDown [size]="15" class="profile-chevron shrink-0" aria-hidden="true" />
+            }
+          </button>
+
+          <ng-template brnPopoverContent class="ib-popover-pane">
+            <div class="ib-profile-popover" role="dialog" [attr.aria-label]="t('communities.shell.accountMenuLabel')">
+              <ib-theme-toggle
+                mode="segmented"
+                [ariaLabel]="t('appearance')"
+                [modeLabel]="t('mode')"
+                [paletteLabel]="t('palette')"
+                [lightLabel]="t('light')"
+                [darkLabel]="t('dark')"
+                [systemLabel]="t('system')"
+              />
+              <div class="ib-profile-divider" role="separator"></div>
+              <button
+                type="button"
+                class="ib-profile-action-danger"
+                [disabled]="signingOut() || store.isBusyWriting()"
+                (click)="logout()"
+              >
+                <svg lucideLogOut [size]="16" aria-hidden="true" />
+                <span>{{ t('signOut') }}</span>
+              </button>
+            </div>
+          </ng-template>
+        </brn-popover>
+      </div>
+    </div>
+  </aside>
+
+  <div class="flex min-w-0 flex-1 flex-col">
+    <header class="shell-header">
+      <div class="shell-header-inner flex min-w-0 items-center justify-between gap-2 px-5 py-1.5">
+        <div class="flex min-w-0 shrink-0 items-center gap-2">
+          <button
+            #headerMenuBtn
+            type="button"
+            ibButton
+            variant="ghost"
+            size="icon"
+            class="mobile-menu-btn"
+            [attr.aria-label]="t('communities.shell.openMenu')"
+            [attr.aria-expanded]="mobileDrawerOpen()"
+            (click)="openMobileDrawer(headerMenuBtn)"
+          >
+            <svg lucideMenu [size]="20" aria-hidden="true" />
+          </button>
+
+          <a class="mobile-brand items-center" [routerLink]="brandTarget()">
+            <img
+              class="mobile-brand__wordmark"
+              [src]="theme.isDark() ? 'brand/logo-on-dark.svg' : 'brand/logo.svg'"
+              [alt]="t('appName')"
+            />
+            <img class="mobile-brand__symbol shell-symbol" src="brand/symbol.svg" [alt]="t('appName')" width="26" height="26" />
+          </a>
+
+          <div class="header-crumb flex min-w-0 items-center gap-2 text-sm" [attr.aria-label]="t('communities.shell.breadcrumbLabel')">
+            <span>{{ t('appName') }}</span>
+            <span aria-hidden="true">/</span>
+            <span class="header-crumb__current truncate font-semibold">
+              @if (breadcrumb().key; as crumbKey) {
+                {{ t(crumbKey) }}
+              } @else {
+                {{ breadcrumb().text }}
+              }
+            </span>
+          </div>
+        </div>
+
+        <div class="shell-header-controls flex min-w-0 shrink-0 items-center gap-2">
+          @if (activeHome(); as active) {
+            <app-community-switcher
+              [currentId]="active.id"
+              [currentName]="active.name"
+              [disabled]="store.isBusyWriting()"
+            />
+          }
+
+          <div class="shell-theme-control">
+            <ib-theme-toggle
+              mode="cycle"
+              [ariaLabel]="t('appearance')"
+              [appearanceLabel]="t('appearance')"
+              [modeLabel]="t('mode')"
+              [paletteLabel]="t('palette')"
+              [lightLabel]="t('light')"
+              [darkLabel]="t('dark')"
+              [systemLabel]="t('system')"
+            />
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <main class="shell-main min-w-0 flex-1">
+      <div class="workspace-container mx-auto flex min-w-0 flex-col gap-5">
+        @if (login.state() === 'logoutFailed') {
+          <ib-error-banner [message]="t('logoutFailed')" />
+        }
+
+        @if (noticeView(); as notice) {
+          <div
+            class="communities-notice flex min-w-0 items-center justify-between gap-3 px-3.5 py-2.5 text-sm leading-snug"
+            [class.communities-notice--success]="notice.tone === 'success'"
+            [class.communities-notice--warn]="notice.tone === 'warn'"
+            role="status"
+            aria-live="polite"
+          >
+            <span class="communities-notice__text min-w-0 flex-1">{{ t(notice.key, notice.params) }}</span>
+            <button
+              type="button"
+              ibButton
+              variant="ghost"
+              size="icon"
+              [attr.aria-label]="t('communities.shell.dismissNotice')"
+              (click)="dismissNotice()"
+            >
+              <svg lucideX [size]="16" aria-hidden="true" />
+            </button>
+          </div>
+        }
+
+        <router-outlet />
+        <ib-confirm-host />
+      </div>
+    </main>
+  </div>
+
+  <nav class="mobile-bottom-nav fixed inset-x-0 bottom-0" [attr.aria-label]="t('communities.shell.mobileNavLabel')">
+    <a
+      class="mobile-bottom-nav__item flex flex-col items-center justify-center gap-0.5 p-1 text-xs font-semibold"
+      [class.is-active]="isHomeRoute()"
+      [attr.aria-current]="isHomeRoute() ? 'page' : null"
+      [routerLink]="homeTarget()"
+    >
+      <svg lucideHouse [size]="19" aria-hidden="true" />
+      <span>{{ t('communities.shell.mobileHome') }}</span>
+    </a>
+
+    <a
+      class="mobile-bottom-nav__item flex flex-col items-center justify-center gap-0.5 p-1 text-xs font-semibold"
+      [class.is-active]="isListRoute()"
+      [attr.aria-current]="isListRoute() ? 'page' : null"
+      routerLink="/app/communities"
+    >
+      <svg lucideLayoutGrid [size]="19" aria-hidden="true" />
+      <span>{{ t('communities.shell.mobileCommunities') }}</span>
+    </a>
+
+    <a
+      class="mobile-bottom-nav__item flex flex-col items-center justify-center gap-0.5 p-1 text-xs font-semibold"
+      [class.is-active]="isCreateRoute()"
+      [attr.aria-current]="isCreateRoute() ? 'page' : null"
+      routerLink="/app/communities/new"
+      [state]="createReturnState()"
+    >
+      <svg lucidePlus [size]="19" aria-hidden="true" />
+      <span>{{ t('communities.shell.mobileAdd') }}</span>
+    </a>
+
+    <button
+      #bottomMenuBtn
+      type="button"
+      class="mobile-bottom-nav__item flex flex-col items-center justify-center gap-0.5 p-1 text-xs font-semibold"
+      [class.is-active]="mobileDrawerOpen()"
+      [attr.aria-expanded]="mobileDrawerOpen()"
+      (click)="openMobileDrawer(bottomMenuBtn)"
+    >
+      <svg lucideMenu [size]="19" aria-hidden="true" />
+      <span>{{ t('communities.shell.mobileMenu') }}</span>
+    </button>
+  </nav>
+
+  <brn-sheet
+    side="left"
+    [state]="mobileDrawerOpen() ? 'open' : 'closed'"
+    [aria-label]="t('communities.shell.navLabel')"
+    [restoreFocus]="false"
+    autoFocus="first-tabbable"
+    (closed)="onSheetClosed()"
+  >
+    <brn-sheet-overlay class="ib-modal-backdrop" />
+    <ng-template brnSheetContent class="ib-sheet-pane">
+      <div class="ib-sheet-drawer">
+        <header class="ib-sheet-drawer__head">
+          <div brnSheetTitle class="min-w-0">
+            <img
+              class="shell-wordmark"
+              [src]="theme.isDark() ? 'brand/logo-on-dark.svg' : 'brand/logo.svg'"
+              [alt]="t('appName')"
+            />
+          </div>
+          <button
+            brnSheetClose
+            type="button"
+            ibButton
+            variant="ghost"
+            size="icon"
+            [attr.aria-label]="t('communities.shell.closeMenu')"
+          >
+            <svg lucideX [size]="18" aria-hidden="true" />
+          </button>
+        </header>
+
+        <div class="ib-sheet-drawer__body">
+          <ib-theme-toggle
+            mode="segmented"
+            [ariaLabel]="t('appearance')"
+            [modeLabel]="t('mode')"
+            [paletteLabel]="t('palette')"
+            [lightLabel]="t('light')"
+            [darkLabel]="t('dark')"
+            [systemLabel]="t('system')"
+          />
+
+          <div class="ib-profile-divider" role="separator"></div>
+
+          <nav class="grid gap-1" [attr.aria-label]="t('communities.shell.navLabel')">
+            @if (activeHome(); as active) {
+              <a
+                class="sidebar-link flex w-full items-center gap-2 p-2 text-sm font-medium is-active"
+                [routerLink]="['/app/communities', active.id]"
+                aria-current="page"
+                (click)="closeMobileDrawer()"
+              >
+                <svg lucideHouse [size]="17" class="sidebar-link__icon shrink-0" aria-hidden="true" />
+                <span class="min-w-0 flex-1 truncate">{{ t('communities.shell.communityHome') }}</span>
+              </a>
+            }
+            <a
+              class="sidebar-link flex w-full items-center gap-2 p-2 text-sm font-medium"
+              [class.is-active]="isListRoute()"
+              [attr.aria-current]="isListRoute() ? 'page' : null"
+              routerLink="/app/communities"
+              (click)="closeMobileDrawer()"
+            >
+              <svg lucideLayoutGrid [size]="17" class="sidebar-link__icon shrink-0" aria-hidden="true" />
+              <span class="min-w-0 flex-1 truncate">{{ t('communities.shell.myCommunities') }}</span>
+            </a>
+            <a
+              class="sidebar-link flex w-full items-center gap-2 p-2 text-sm font-medium"
+              [class.is-active]="isCreateRoute()"
+              [attr.aria-current]="isCreateRoute() ? 'page' : null"
+              routerLink="/app/communities/new"
+              [state]="createReturnState()"
+              (click)="closeMobileDrawer()"
+            >
+              <svg lucidePlus [size]="17" class="sidebar-link__icon shrink-0" aria-hidden="true" />
+              <span class="min-w-0 flex-1 truncate">{{ t('communities.actions.addApartment') }}</span>
+            </a>
+          </nav>
+
+          <div class="ib-profile-divider" role="separator"></div>
+
+          <button
+            type="button"
+            class="ib-profile-action-danger"
+            [disabled]="signingOut() || store.isBusyWriting()"
+            (click)="logout()"
+          >
+            <svg lucideLogOut [size]="16" aria-hidden="true" />
+            <span>{{ t('signOut') }}</span>
+          </button>
+        </div>
+      </div>
+    </ng-template>
+  </brn-sheet>
+</div>

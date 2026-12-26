@@ -1,0 +1,91 @@
+<div *transloco="let t" class="grid min-w-0 grid-cols-1 gap-5">
+  <header class="ib-page-header mb-0">
+    <div class="ib-page-header__copy min-w-0">
+      <h1 class="ib-page-title" data-route-heading tabindex="-1">{{ t('communities.list.title') }}</h1>
+      <p class="ib-subtitle">{{ t('communities.list.subtitle') }}</p>
+    </div>
+    <div class="ib-page-header__actions">
+      <a ibButton variant="primary" routerLink="/app/communities/new" [state]="createState">
+        <svg lucidePlus [size]="16" aria-hidden="true" />
+        <span>{{ t('communities.actions.addApartment') }}</span>
+      </a>
+    </div>
+  </header>
+
+  <section class="directory-panel" [attr.aria-label]="t('communities.list.title')">
+    @if (store.listStatus() === 'loading' && rows().length === 0) {
+      <div class="flex items-center gap-3 p-5" role="status" aria-live="polite">
+        <span class="ib-spinner" aria-hidden="true"></span>
+        <span>{{ t('communities.list.loading') }}</span>
+      </div>
+    } @else if (store.listStatus() === 'error') {
+      <div class="p-5">
+        <ib-error-banner
+          [message]="t(store.listError() ?? 'communities.errors.unavailable')"
+          [retryLabel]="t('communities.actions.retry')"
+          (retry)="retry()"
+        />
+      </div>
+    } @else if (store.isEmpty()) {
+      <div class="p-5">
+        <ib-empty-state
+          [title]="t('communities.list.emptyTitle')"
+          [description]="t('communities.list.emptyDescription')"
+        >
+          <a ibButton variant="primary" routerLink="/app/communities/new" [state]="createState">
+            <svg lucidePlus [size]="16" aria-hidden="true" />
+            <span>{{ t('communities.actions.addApartment') }}</span>
+          </a>
+        </ib-empty-state>
+      </div>
+    } @else {
+      <div class="directory-toolbar">
+        <div class="directory-search">
+          <svg lucideSearch [size]="16" class="directory-search__icon" aria-hidden="true" />
+          <input
+            type="search"
+            class="ib-input directory-search__input"
+            [value]="query()"
+            [placeholder]="t('communities.list.filterPlaceholder')"
+            [attr.aria-label]="t('communities.list.filterLabel')"
+            (input)="onSearchInput($event)"
+          />
+        </div>
+        <span class="directory-count ib-num text-xs font-medium">
+          {{ t('communities.list.countSummary', { shown: filteredRows().length, total: rows().length }) }}
+        </span>
+      </div>
+
+      @if (filteredRows().length === 0) {
+        <p class="directory-empty p-6 text-sm">{{ t('communities.list.noMatches', { query: query().trim() }) }}</p>
+      } @else {
+        <ul class="directory-list m-0 list-none p-0" [attr.aria-label]="t('communities.list.title')">
+          @for (row of filteredRows(); track row.id) {
+            <li class="directory-item min-w-0">
+              <a
+                class="community-row flex min-w-0 items-center justify-between gap-4 px-5 py-4"
+                [class.community-row--current]="row.isCurrent"
+                [routerLink]="['/app/communities', row.id]"
+                [attr.aria-current]="row.isCurrent ? 'true' : null"
+                [attr.aria-label]="t('communities.list.openLabel', { name: row.name })"
+              >
+                <div class="grid min-w-0 flex-1 grid-cols-1 gap-1">
+                  <div class="flex min-w-0 flex-wrap items-center gap-2">
+                    <span class="community-row__name min-w-0 text-base font-bold leading-snug">{{ row.name }}</span>
+                    @if (row.isCurrent) {
+                      <ib-tag tone="success" [dot]="true">{{ t('communities.list.current') }}</ib-tag>
+                    }
+                  </div>
+
+                  <app-community-role-tags [roles]="row.roles" [reference]="row.reference" />
+                </div>
+
+                <svg lucideChevronRight [size]="18" class="community-row__chevron shrink-0" aria-hidden="true" />
+              </a>
+            </li>
+          }
+        </ul>
+      }
+    }
+  </section>
+</div>

@@ -12,7 +12,26 @@ function setup<T>(type: Type<T>, inputs: Record<string, unknown> = {}) {
   return { fixture, ui: fixture.componentInstance, set, root: fixture.nativeElement as HTMLElement };
 }
 
-afterEach(() => vi.useRealTimers());
+class ResizeObserverMock {
+  observe(): void {
+    // No-op in jsdom tests.
+  }
+
+  unobserve(): void {
+    // No-op in jsdom tests.
+  }
+
+  disconnect(): void {
+    // No-op in jsdom tests.
+  }
+}
+
+beforeEach(() => vi.stubGlobal('ResizeObserver', ResizeObserverMock));
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
+});
 
 it('localizes exact instants while preserving the machine-readable value', () => {
   const options = { locale: 'en-IN', timeZone: 'Asia/Kolkata', zoneLabel: 'IST' };

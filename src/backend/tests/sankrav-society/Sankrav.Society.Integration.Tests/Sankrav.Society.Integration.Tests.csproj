@@ -12,6 +12,7 @@
   <ItemGroup>
     <Using Include="Xunit" />
     <None Include="../../../migrations/001_login.sql" Link="001_login.sql" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../../migrations/002_*.sql" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />

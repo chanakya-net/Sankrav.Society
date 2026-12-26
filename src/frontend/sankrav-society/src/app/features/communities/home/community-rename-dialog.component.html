@@ -1,0 +1,58 @@
+<ng-container *transloco="let t">
+  <ib-dialog
+    [open]="true"
+    size="sm"
+    [title]="t('communities.rename.title')"
+    [subtitle]="t('communities.rename.subtitle')"
+    [closeLabel]="t('communities.actions.close')"
+    [busy]="saving()"
+    [dismissible]="!saving()"
+    (closed)="requestCancel()"
+  >
+    <form id="rename-community-form" class="grid gap-4" novalidate (submit)="submit($event)">
+      @if (conflict(); as conflictData) {
+        <div class="ib-error-banner" role="alert">
+          <div class="grid gap-1">
+            <strong>{{ t('communities.rename.conflictTitle') }}</strong>
+            <span>{{ t('communities.rename.conflictBody', { latestName: conflictData.latestName }) }}</span>
+            <div>
+              <button type="button" ibButton variant="outline" size="sm" (click)="useLatestName()">
+                {{ t('communities.actions.useLatestName') }}
+              </button>
+            </div>
+          </div>
+        </div>
+      }
+
+      @if (store.renameError(); as errorKey) {
+        <ib-error-banner [message]="t(errorKey)" />
+      }
+
+      <app-community-name-field
+        inputId="rename-community-name"
+        [value]="draftName()"
+        [errorKey]="validationError()"
+        [disabled]="saving()"
+        [dialogInitialFocus]="true"
+        (valueChange)="onNameChange($event)"
+        (blurred)="markTouched()"
+      />
+    </form>
+
+    <ng-container ibDialogFooter>
+      <button type="button" ibButton variant="outline" [disabled]="saving()" (click)="requestCancel()">
+        {{ t('communities.actions.cancel') }}
+      </button>
+      <button
+        type="submit"
+        form="rename-community-form"
+        ibButton
+        variant="primary"
+        [disabled]="saving()"
+        [loading]="saving()"
+      >
+        {{ t('communities.actions.save') }}
+      </button>
+    </ng-container>
+  </ib-dialog>
+</ng-container>

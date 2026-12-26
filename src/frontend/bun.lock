@@ -35,6 +35,7 @@
         "@microsoft/signalr": "^10.0.0",
         "@ngrx/effects": "^22.0.1",
         "@ngrx/entity": "^22.0.1",
+        "@ngrx/signals": "^22.0.1",
         "@ngrx/store": "^22.0.1",
         "@ngrx/store-devtools": "^22.0.1",
         "@sankrav.society/api": "workspace:*",
@@ -435,6 +436,8 @@
     "@ngrx/effects": ["@ngrx/effects@22.0.1", "", { "dependencies": { "tslib": "^2.0.0" }, "peerDependencies": { "@angular/core": "^22.0.0", "@ngrx/store": "22.0.1", "rxjs": "^6.5.3 || ^7.5.0" } }, "sha512-SRI6Q04rJfrf/qUwphzoJU8IJsPAPzP0MmmXK5qbMUuZ24V1JbAyI5+c0bEVzIFMMOooAU7wkO6iuJg5TVjmsw=="],
 
     "@ngrx/entity": ["@ngrx/entity@22.0.1", "", { "dependencies": { "tslib": "^2.0.0" }, "peerDependencies": { "@angular/core": "^22.0.0", "@ngrx/store": "22.0.1", "rxjs": "^6.5.3 || ^7.5.0" } }, "sha512-oag8ziTUA2tBOZWI5quhWImCWXIaRjAHdj4rsoAe8fNiFdIa9k+fvpSk8dQXDlXZARRvN8jLRA5O26frx1qJJg=="],
+
+    "@ngrx/signals": ["@ngrx/signals@22.0.1", "", { "dependencies": { "tslib": "^2.3.0" }, "peerDependencies": { "@angular/core": "^22.0.0", "rxjs": "^6.5.3 || ^7.4.0" }, "optionalPeers": ["rxjs"] }, "sha512-R62VsPrnH54LgA3LAqw+GWA9FHii526CH1aqah8aiK1RZocp+3N9rS3g5wrrXU655eVH65jhN4k/k+EFyxO/RA=="],
 
     "@ngrx/store": ["@ngrx/store@22.0.1", "", { "dependencies": { "tslib": "^2.0.0" }, "peerDependencies": { "@angular/core": "^22.0.0", "rxjs": "^6.5.3 || ^7.5.0" } }, "sha512-CWCqqG+qepatkH9HE4+a17x/uyU/sTDO75IQWEntJi0xGTeE++iZH/QUm4MWB7mmb43Y+PnwydI3515DzfINtg=="],
 

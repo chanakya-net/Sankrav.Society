@@ -75,11 +75,53 @@
   --ib-shadow-overlay: 0 20px 48px rgba(24, 24, 27, 0.22);
   --ib-backdrop: rgba(15, 17, 21, 0.48);
 
-  /* Layout & touch invariants */
+  /* Layout, stacking & touch invariants */
   --ib-touch-min: 2.75rem;
+  --ib-nav-item-h: 2.5rem;
+  --ib-bottom-nav-item-h: 3rem;
   --ib-sidebar-w: 15.25rem;
   --ib-sidebar-collapsed-w: 4.25rem;
   --ib-topbar-h: 3.375rem;
+  --ib-workspace-max-w: 72rem;
+  --ib-wordmark-w: 9.5rem;
+  --ib-wordmark-sm-h: 1.375rem;
+  --ib-symbol-size: 1.75rem;
+  --ib-avatar-size: 2rem;
+  --ib-auth-card-max-w: 26.5rem;
+  --ib-auth-brand-w: 14.5rem;
+  --ib-auth-topbar-brand-w: 8.75rem;
+  --ib-auth-copy-max-w: 26rem;
+  --ib-auth-art-size: 24rem;
+  --ib-auth-stage-min-w: 22rem;
+  --ib-auth-title-size: clamp(1.75rem, 2.7vw, 2.25rem);
+  --ib-auth-body-size: 0.9375rem;
+  --ib-auth-pad: clamp(2rem, 4vw, 3.25rem);
+  --ib-auth-main-pad: clamp(1.25rem, 3vw, 2.5rem);
+  --ib-drawer-w: 20rem;
+  --ib-popover-w: 18.5rem;
+  --ib-switcher-max-w: 17rem;
+  --ib-space-xs: 0.25rem;
+  --ib-space-sm: 0.5rem;
+  --ib-space-md: 0.75rem;
+  --ib-space-lg: 1rem;
+  --ib-space-xl: 1.5rem;
+  --ib-hairline: 1px;
+  --ib-nav-indicator-w: 3px;
+  --ib-tracking-display: -0.03em;
+  --ib-z-header: 30;
+  --ib-z-sidebar: 40;
+  --ib-z-bottom-nav: 45;
+
+  /* Split authentication visual surface (Default Bazaar Ledger dark slate) */
+  --ib-auth-visual-bg: #14171d;
+  --ib-auth-visual-glow-primary: rgba(194, 65, 12, 0.22);
+  --ib-auth-visual-glow-accent: rgba(22, 113, 68, 0.24);
+  --ib-auth-visual-border: rgba(255, 255, 255, 0.08);
+  --ib-auth-visual-ink: #ffffff;
+  --ib-auth-visual-ink-2: #d7dce4;
+  --ib-auth-visual-muted: #b8bec9;
+  --ib-auth-visual-accent: #70d99b;
+  --ib-auth-visual-art-opacity: 0.09;
 
   /* Backward-compatible --app-* tokens (mapped to A5 Light) */
   --app-orange-50: #fff1e8;
@@ -237,6 +279,15 @@
     --ib-primary-ink: color-mix(in srgb, var(--ib-primary) 84%, var(--ib-ink));
     --ib-primary-fg: #ffffff;
     --ib-ring: color-mix(in srgb, var(--ib-primary) 28%, transparent);
+    --ib-auth-visual-bg: var(--ib-rail);
+    --ib-auth-visual-glow-primary: color-mix(in srgb, var(--ib-primary) 20%, transparent);
+    --ib-auth-visual-glow-accent: transparent;
+    --ib-auth-visual-border: var(--ib-border);
+    --ib-auth-visual-ink: var(--ib-ink);
+    --ib-auth-visual-ink-2: var(--ib-ink-2);
+    --ib-auth-visual-muted: var(--ib-muted);
+    --ib-auth-visual-accent: var(--ib-primary);
+    --ib-auth-visual-art-opacity: 0.06;
   }
 
   :root[data-palette='indigo-ink'][data-theme='dark'],
