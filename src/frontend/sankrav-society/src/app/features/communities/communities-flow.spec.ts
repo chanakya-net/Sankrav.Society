@@ -22,6 +22,8 @@ it('routes /app to onboarding for 0, home for 1, chooser for many, and shows Ret
   const empty = await setupCommunitiesTest({ list: vi.fn(() => of([])) });
   await empty.harness.navigateByUrl('/app');
   await vi.waitFor(() => expect(empty.router.url).toBe('/app/communities/new'));
+  await empty.harness.fixture.whenStable();
+  empty.harness.detectChanges();
   expect(empty.harness.routeNativeElement?.textContent).toContain('Create the whole apartment community here');
   expect(empty.harness.routeNativeElement?.textContent).not.toContain('Cancel');
   TestBed.resetTestingModule();
