@@ -27,6 +27,8 @@ public sealed class DatabaseFixture : IAsyncLifetime
         await migration.ExecuteNonQueryAsync();
         migration.CommandText = await File.ReadAllTextAsync("002_communities.sql");
         await migration.ExecuteNonQueryAsync();
+        migration.CommandText = await File.ReadAllTextAsync("003_signal_retries.sql");
+        await migration.ExecuteNonQueryAsync();
         migration.CommandText = """
             CREATE ROLE society_runtime LOGIN PASSWORD 'fixture';
             GRANT USAGE ON SCHEMA society_login TO society_runtime;
