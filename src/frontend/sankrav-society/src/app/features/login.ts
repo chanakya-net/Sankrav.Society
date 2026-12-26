@@ -1,34 +1,28 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal, type OnInit } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { TranslocoDirective } from '@jsverse/transloco';
-import { IbButtonDirective, IbCardComponent } from '@sankrav.society/ui/entry';
+import { IbButtonDirective, IbThemeToggleComponent } from '@sankrav.society/ui/entry';
+import { IbThemeService } from '@sankrav.society/ui/theme';
 import { Login } from '../core/login';
 
 @Component({
   selector: 'app-sign-in',
-  imports: [TranslocoDirective, IbCardComponent, IbButtonDirective],
+  imports: [TranslocoDirective, IbButtonDirective, IbThemeToggleComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  template: `
-    <ib-card *transloco="let t" [title]="t('welcome')">
-      <div class="grid gap-4 py-2">
-        @if (alertKey(); as key) {
-          <p role="alert">{{ t(key) }}</p>
-        } @else {
-          <p>{{ t('intro') }}</p>
-        }
-        <button ibButton variant="primary" size="lg" [disabled]="busy()" [loading]="busy()" (click)="start()">
-          {{ t('signIn') }}
-        </button>
-      </div>
-    </ib-card>
-  `,
+  templateUrl: './login.html',
+  styleUrl: './login.scss',
 })
 export class SignIn implements OnInit {
   protected readonly login = inject(Login);
+  protected readonly theme = inject(IbThemeService);
   protected readonly busy = signal(true);
   protected readonly alertKey = computed(() => {
     const state = this.login.state();
     return state === 'failed' || state === 'unavailable' || state === 'expired' ? state : null;
+  });
+  protected readonly visualLogoSrc = computed(() => {
+    const isCustomLight = this.theme.palette() !== 'ib-default' && !this.theme.isDark();
+    return isCustomLight ? 'brand/logo.svg' : 'brand/logo-on-dark.svg';
   });
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);

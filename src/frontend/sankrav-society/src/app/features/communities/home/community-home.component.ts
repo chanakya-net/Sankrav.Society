@@ -7,29 +7,28 @@ import {
   signal,
   type OnInit,
 } from '@angular/core';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { TranslocoDirective } from '@jsverse/transloco';
-import { LucidePencil } from '@lucide/angular';
-import { IbButtonDirective, IbCardComponent, IbErrorBannerComponent, IbTagComponent } from '@sankrav.society/ui';
+import { LucideChevronRight, LucidePencil } from '@lucide/angular';
+import { IbButtonDirective, IbErrorBannerComponent, IbTagComponent } from '@sankrav.society/ui';
 import { map } from 'rxjs';
 import type { HasUnsavedWork } from '../communities.guards';
 import { CommunitiesStore } from '../communities.store';
 import { CommunityRoleTagsComponent } from '../shared/community-role-tags.component';
 import { CommunityRenameDialogComponent } from './community-rename-dialog.component';
-import { CommunitySwitcherComponent } from './community-switcher.component';
 
 @Component({
   selector: 'app-community-home',
   standalone: true,
   imports: [
+    RouterLink,
     TranslocoDirective,
     IbButtonDirective,
-    IbCardComponent,
     IbErrorBannerComponent,
     IbTagComponent,
     CommunityRoleTagsComponent,
-    CommunitySwitcherComponent,
     CommunityRenameDialogComponent,
+    LucideChevronRight,
     LucidePencil,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -47,6 +46,11 @@ export class CommunityHomeComponent implements OnInit, HasUnsavedWork {
   protected readonly renameOpen = signal(false);
   protected readonly renameDirty = signal(false);
   protected readonly detail = computed(() => this.store.activeDetail());
+
+  protected readonly createReturnState = computed(() => {
+    const current = this.detail();
+    return current ? { returnTo: `/app/communities/${current.id}` } : { returnTo: '/app/communities' };
+  });
 
   ngOnInit(): void {
     const id$ = this.route.paramMap.pipe(

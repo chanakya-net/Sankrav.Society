@@ -13,7 +13,7 @@ import {
 import { Router } from '@angular/router';
 import { TranslocoDirective } from '@jsverse/transloco';
 import {
-  LucideArrowLeftRight,
+  LucideBuilding2,
   LucideCheck,
   LucideChevronDown,
   LucideLayoutGrid,
@@ -26,14 +26,15 @@ import { CommunitiesStore } from '../communities.store';
 interface SwitcherItemView {
   readonly id: string;
   readonly name: string;
+  readonly roles: readonly string[];
   readonly reference: string | null;
   readonly isCurrent: boolean;
 }
 
 const OVERLAY_POSITIONS: ConnectedPosition[] = [
-  { originX: 'start', originY: 'bottom', overlayX: 'start', overlayY: 'top', offsetY: 6 },
   { originX: 'end', originY: 'bottom', overlayX: 'end', overlayY: 'top', offsetY: 6 },
-  { originX: 'start', originY: 'top', overlayX: 'start', overlayY: 'bottom', offsetY: -6 },
+  { originX: 'start', originY: 'bottom', overlayX: 'start', overlayY: 'top', offsetY: 6 },
+  { originX: 'end', originY: 'top', overlayX: 'end', overlayY: 'bottom', offsetY: -6 },
 ];
 
 @Component({
@@ -44,7 +45,7 @@ const OVERLAY_POSITIONS: ConnectedPosition[] = [
     CdkConnectedOverlay,
     TranslocoDirective,
     IbButtonDirective,
-    LucideArrowLeftRight,
+    LucideBuilding2,
     LucideCheck,
     LucideChevronDown,
     LucideLayoutGrid,
@@ -56,6 +57,7 @@ const OVERLAY_POSITIONS: ConnectedPosition[] = [
 })
 export class CommunitySwitcherComponent {
   readonly currentId = input.required<string>();
+  readonly currentName = input.required<string>();
   readonly disabled = input(false);
 
   protected readonly store = inject(CommunitiesStore);
@@ -73,6 +75,7 @@ export class CommunitySwitcherComponent {
     return this.store.items().map(item => ({
       id: item.id,
       name: item.name,
+      roles: item.roles,
       reference: duplicates.has(normalizeNameKey(item.name)) ? shortCommunityRef(item.id) : null,
       isCurrent: normalizeCommunityId(item.id) === current,
     }));

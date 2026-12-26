@@ -11,7 +11,8 @@ import {
 } from '@angular/core';
 import { Router } from '@angular/router';
 import { TranslocoDirective } from '@jsverse/transloco';
-import { IbButtonDirective, IbCardComponent, IbErrorBannerComponent } from '@sankrav.society/ui';
+import { LucideCheck } from '@lucide/angular';
+import { IbButtonDirective, IbErrorBannerComponent } from '@sankrav.society/ui';
 import type { CreateFieldName } from '../communities.errors';
 import type { HasUnsavedWork } from '../communities.guards';
 import { CommunitiesStore } from '../communities.store';
@@ -38,15 +39,16 @@ const FIELD_ORDER: readonly CreateFieldName[] = [
   imports: [
     TranslocoDirective,
     IbButtonDirective,
-    IbCardComponent,
     IbErrorBannerComponent,
     CommunityNameFieldComponent,
+    LucideCheck,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
     '(window:beforeunload)': 'onBeforeUnload($event)',
   },
   templateUrl: './community-create.component.html',
+  styleUrl: './community-create.component.scss',
 })
 export class CommunityCreateComponent implements OnInit, OnDestroy, HasUnsavedWork {
   protected readonly store = inject(CommunitiesStore);
@@ -112,6 +114,10 @@ export class CommunityCreateComponent implements OnInit, OnDestroy, HasUnsavedWo
   );
 
   protected readonly showCancel = computed(() => this.returnTo() !== null || this.store.count() > 0);
+
+  protected readonly previewContact = computed(() =>
+    [this.contactPhone().trim(), this.contactEmail().trim()].filter(Boolean).join(' · '),
+  );
 
   ngOnInit(): void {
     const navState = history.state as { returnTo?: unknown } | null;

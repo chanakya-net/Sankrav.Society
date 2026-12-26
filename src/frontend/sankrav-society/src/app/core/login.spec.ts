@@ -31,7 +31,7 @@ async function setup(status = 401) {
   const login = TestBed.inject(Login);
   const router = TestBed.inject(Router);
   const harness = await RouterTestingHarness.create();
-  const click = async (selector = 'button') => {
+  const click = async (selector = 'button.ib-btn--primary') => {
     await harness.fixture.whenStable();
     harness.detectChanges();
     harness.routeNativeElement?.querySelector<HTMLButtonElement>(selector)?.click();
@@ -76,10 +76,14 @@ describe('Society login', () => {
     await vi.waitFor(() => expect(router.url).toBe('/app/communities'));
     expect(session).toHaveBeenCalledTimes(1);
     post.mockReturnValueOnce(failure(503));
-    await click('nav button');
+    await click('button[aria-label="Account and appearance"]');
+    document.querySelector<HTMLButtonElement>('.ib-profile-action-danger')?.click();
+    await harness.fixture.whenStable();
     expect(login.state()).toBe('logoutFailed');
     session.mockReturnValue(failure(401));
-    await click('nav button');
+    await click('button[aria-label="Account and appearance"]');
+    document.querySelector<HTMLButtonElement>('.ib-profile-action-danger')?.click();
+    await harness.fixture.whenStable();
     await vi.waitFor(() => expect(router.url).toBe('/sign-in'));
     expect(login.state()).toBe('anonymous');
   });
@@ -165,5 +169,5 @@ it('locks the button until navigation leaves the tab', async () => {
   await click();
   await click();
   expect(start).toHaveBeenCalledOnce();
-  expect(harness.routeNativeElement?.querySelector('button')?.getAttribute('aria-busy')).toBe('true');
+  expect(harness.routeNativeElement?.querySelector('button.ib-btn--primary')?.getAttribute('aria-busy')).toBe('true');
 });

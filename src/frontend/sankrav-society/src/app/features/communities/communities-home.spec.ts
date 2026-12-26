@@ -209,13 +209,23 @@ it('covers switcher toggle/loading state, rename error banner, and route guard d
   pendingList.next([{ id: ID_A, name: DETAIL_A.name, roles: DETAIL_A.roles }]);
   pendingList.complete();
 
-  // Open rename -> clean cancel closes immediately without confirm dialog
-  findButton(root, 'Rename')?.click();
+  // Open rename via the Actions panel row -> clean cancel closes immediately without confirm dialog
+  root.querySelector<HTMLButtonElement>('.home-action-row')?.click();
   await vi.waitFor(() => expect(document.querySelector('#rename-community-name')).not.toBeNull());
   harness.detectChanges();
   findButton(document, 'Cancel')?.click();
   harness.detectChanges();
   expect(document.querySelector('#rename-community-name')).toBeNull();
+
+  // Open mobile drawer on home -> close via backdrop
+  findButton(root, 'Open menu')?.click();
+  harness.detectChanges();
+  expect(document.querySelector('.ib-sheet-drawer')).not.toBeNull();
+  document.querySelector<HTMLElement>('.ib-modal-backdrop')?.click();
+  await vi.waitFor(() => {
+    harness.detectChanges();
+    expect(document.querySelector('.ib-sheet-drawer')).toBeNull();
+  });
 
   // Open rename -> trigger blur -> submit -> 503 shows renameError banner
   findButton(root, 'Rename')?.click();

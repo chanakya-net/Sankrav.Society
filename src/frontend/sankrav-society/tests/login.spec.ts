@@ -62,6 +62,11 @@ for (const width of [360, 1280]) {
     expect(await page.evaluate(() => sessionStorage.getItem('society.login.tab'))).toBeNull();
     await page.reload();
     await expect(page.getByRole('heading', { name: 'Sri Sai Avenue', exact: true })).toBeVisible();
+    if (width < 960) {
+      await page.getByRole('button', { name: 'Open menu' }).click();
+    } else {
+      await page.getByRole('button', { name: 'Account and appearance' }).click();
+    }
     await page.getByRole('button', { name: 'Sign out of Society' }).click();
     await expect(signIn).toBeEnabled();
     await page.goto('/sign-in?complete=1');

@@ -111,6 +111,33 @@ it('renders duplicate-name references, loading, empty state, and error retry on 
   expect(text).toContain('Ref 22222222');
   expect(text).toContain('Administrator');
   expect(text).toContain('CustomRole');
+
+  // On /app/communities, only Communities is active (not Home)
+  const listRoot = harness.routeNativeElement as HTMLElement;
+  const activeMobileLinks = Array.from(listRoot.querySelectorAll('.mobile-bottom-nav [aria-current="page"]'));
+  expect(activeMobileLinks).toHaveLength(1);
+  expect(activeMobileLinks[0].textContent).toContain('Communities');
+
+  // Filter communities by name, role, reference, and unmatched query
+  setField(listRoot, 'input[type="search"]', 'Sri Sai');
+  harness.detectChanges();
+  expect(listRoot.querySelectorAll('.community-row')).toHaveLength(2);
+
+  setField(listRoot, 'input[type="search"]', 'customrole');
+  harness.detectChanges();
+  expect(listRoot.querySelectorAll('.community-row')).toHaveLength(1);
+
+  setField(listRoot, 'input[type="search"]', '22222222');
+  harness.detectChanges();
+  expect(listRoot.querySelectorAll('.community-row')).toHaveLength(1);
+
+  setField(listRoot, 'input[type="search"]', 'no-such-community');
+  harness.detectChanges();
+  expect(listRoot.textContent).toContain('No communities match');
+
+  setField(listRoot, 'input[type="search"]', '');
+  harness.detectChanges();
+  expect(listRoot.querySelectorAll('.community-row')).toHaveLength(2);
 });
 
 it('validates all six fields, focuses first invalid, and retries reconcile without firing discard guard', async () => {
@@ -238,7 +265,34 @@ it('discards dirty create draft on confirm and bypasses discard guard on sign-ou
 
   setField(newRoot, '#create-community-name', 'Draft');
   harness.detectChanges();
-  findButton(newRoot, 'Sign out of Society')?.click();
+
+  // Exercise sidebar collapse, breadcrumb on /new, account popover, and BrnSheet mobile drawer before signing out
+  expect(newRoot.querySelector('.header-crumb__current')?.textContent?.trim()).toBe('Add an apartment');
+  findButton(newRoot, 'Collapse sidebar')?.click();
+  harness.detectChanges();
+  expect(newRoot.querySelector('.shell-sidebar.is-collapsed')).not.toBeNull();
+  findButton(newRoot, 'Expand sidebar')?.click();
+  harness.detectChanges();
+
+  findButton(newRoot, 'Account and appearance')?.click();
+  harness.detectChanges();
+  expect(document.querySelector('.ib-profile-popover[role="dialog"]')).not.toBeNull();
+  findButton(newRoot, 'Account and appearance')?.click();
+  harness.detectChanges();
+
+  findButton(newRoot, 'Open menu')?.click();
+  harness.detectChanges();
+  expect(document.querySelector('.ib-sheet-drawer')).not.toBeNull();
+  findButton(document, 'Close menu')?.click();
+  await vi.waitFor(() => {
+    harness.detectChanges();
+    expect(document.querySelector('.ib-sheet-drawer')).toBeNull();
+  });
+
+  // Sign out from the account popover bypassing discard guard
+  findButton(newRoot, 'Account and appearance')?.click();
+  harness.detectChanges();
+  findButton(document, 'Sign out of Society')?.click();
   await vi.waitFor(() => expect(router.url).toBe('/sign-in'));
   expect(document.querySelector('[role="alertdialog"]')).toBeNull();
 });

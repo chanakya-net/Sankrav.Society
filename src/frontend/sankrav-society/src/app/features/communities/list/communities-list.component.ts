@@ -1,10 +1,9 @@
-import { ChangeDetectionStrategy, Component, computed, inject, type OnInit } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal, type OnInit } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { TranslocoDirective } from '@jsverse/transloco';
-import { LucideBuilding2, LucideChevronRight, LucidePlus } from '@lucide/angular';
+import { LucideChevronRight, LucidePlus, LucideSearch } from '@lucide/angular';
 import {
   IbButtonDirective,
-  IbCardComponent,
   IbEmptyStateComponent,
   IbErrorBannerComponent,
   IbTagComponent,
@@ -28,14 +27,13 @@ interface CommunityRowView {
     RouterLink,
     TranslocoDirective,
     IbButtonDirective,
-    IbCardComponent,
     IbEmptyStateComponent,
     IbErrorBannerComponent,
     IbTagComponent,
     CommunityRoleTagsComponent,
-    LucideBuilding2,
     LucideChevronRight,
     LucidePlus,
+    LucideSearch,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './communities-list.component.html',
@@ -44,6 +42,7 @@ interface CommunityRowView {
 export class CommunitiesListComponent implements OnInit {
   protected readonly store = inject(CommunitiesStore);
   protected readonly createState = { returnTo: '/app/communities' };
+  protected readonly query = signal('');
 
   protected readonly rows = computed<readonly CommunityRowView[]>(() => {
     const duplicates = this.store.duplicateNames();
@@ -57,6 +56,19 @@ export class CommunitiesListComponent implements OnInit {
     }));
   });
 
+  protected readonly filteredRows = computed<readonly CommunityRowView[]>(() => {
+    const q = this.query().trim().toLowerCase();
+    if (!q) {
+      return this.rows();
+    }
+    return this.rows().filter(
+      row =>
+        row.name.toLowerCase().includes(q) ||
+        row.roles.some(role => role.toLowerCase().includes(q)) ||
+        (row.reference?.toLowerCase().includes(q) ?? false),
+    );
+  });
+
   ngOnInit(): void {
     this.store.loadDetail(null);
     const reused =
@@ -65,6 +77,10 @@ export class CommunitiesListComponent implements OnInit {
     if (!reused) {
       this.store.loadList();
     }
+  }
+
+  protected onSearchInput(event: Event): void {
+    this.query.set((event.target as HTMLInputElement).value);
   }
 
   protected retry(): void {

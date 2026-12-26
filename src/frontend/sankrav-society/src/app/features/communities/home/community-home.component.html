@@ -1,64 +1,124 @@
 <div *transloco="let t" class="grid min-w-0 grid-cols-1 gap-5">
   @if (store.detailStatus() === 'loading') {
-    <ib-card>
-      <div class="flex items-center gap-3 py-4" role="status" aria-live="polite">
+    <section class="home-panel p-5">
+      <div class="flex items-center gap-3 py-2" role="status" aria-live="polite">
         <span class="ib-spinner" aria-hidden="true"></span>
         <span>{{ t('communities.home.loading') }}</span>
       </div>
-    </ib-card>
+    </section>
   } @else if (store.detailStatus() === 'error') {
-    <ib-card>
+    <section class="home-panel p-5">
       <ib-error-banner
         [message]="t(store.detailError() ?? 'communities.errors.detailUnavailable')"
         [retryLabel]="t('communities.actions.retry')"
         (retry)="retry()"
       />
-    </ib-card>
+    </section>
   } @else if (detail(); as current) {
-    <ib-card>
-      <header class="ib-page-header mb-0">
-        <div class="ib-page-header__copy grid min-w-0 grid-cols-1 gap-2">
-          <h2 class="ib-page-title min-w-0" data-route-heading tabindex="-1">{{ current.name }}</h2>
+    <header class="ib-page-header mb-0">
+      <div class="ib-page-header__copy grid min-w-0 grid-cols-1 gap-1.5">
+        <h1 class="ib-page-title min-w-0" data-route-heading tabindex="-1">{{ current.name }}</h1>
 
-          <div class="flex flex-wrap items-center gap-2">
-            <app-community-role-tags
-              [roles]="current.roles"
-              [ariaLabel]="t('communities.home.rolesLabel')"
-            />
-            @if (store.activeReference(); as ref) {
-              <ib-tag tone="neutral" class="ib-num">
-                {{ t('communities.home.referenceLabel', { ref }) }}
-              </ib-tag>
-            }
-          </div>
+        <app-community-role-tags
+          [roles]="current.roles"
+          [reference]="store.activeReference()"
+          [ariaLabel]="t('communities.home.rolesLabel')"
+        />
+      </div>
+
+      @if (store.canRename()) {
+        <div class="ib-page-header__actions">
+          <button
+            type="button"
+            ibButton
+            variant="secondary"
+            size="sm"
+            [disabled]="isSaving()"
+            (click)="openRename()"
+          >
+            <svg lucidePencil [size]="15" aria-hidden="true" />
+            <span>{{ t('communities.actions.rename') }}</span>
+          </button>
+        </div>
+      }
+    </header>
+
+    <div class="home-grid">
+      <section class="home-panel" aria-labelledby="workspace-overview-heading">
+        <div class="home-panel__head">
+          <h2 id="workspace-overview-heading" class="ib-panel__title">{{ t('communities.home.workspaceTitle') }}</h2>
+          <ib-tag tone="success" [dot]="true">{{ t('communities.home.activeInTab') }}</ib-tag>
         </div>
 
-        <div class="ib-page-header__actions">
-          <app-community-switcher [currentId]="current.id" [disabled]="isSaving()" />
+        <div class="home-panel__body">
+          <dl class="summary-dl">
+            <div class="summary-dl__item summary-dl__item--wide">
+              <dt>{{ t('communities.home.displayNameLabel') }}</dt>
+              <dd>{{ current.name }}</dd>
+            </div>
 
+            <div class="summary-dl__item">
+              <dt>{{ t('communities.home.rolesLabel') }}</dt>
+              <dd>
+                <app-community-role-tags [roles]="current.roles" />
+              </dd>
+            </div>
+
+            <div class="summary-dl__item">
+              <dt>{{ t('communities.home.workspaceScopeLabel') }}</dt>
+              <dd>{{ t('communities.home.workspaceScopeValue') }}</dd>
+            </div>
+
+            @if (store.activeReference(); as ref) {
+              <div class="summary-dl__item">
+                <dt>{{ t('communities.home.referenceFieldLabel') }}</dt>
+                <dd class="ib-num">{{ t('communities.home.referenceLabel', { ref }) }}</dd>
+              </div>
+            }
+          </dl>
+
+          <div class="home-divider" role="separator"></div>
+
+          <p class="home-note text-sm leading-relaxed">
+            {{ t(store.canRename() ? 'communities.home.adminRoleHint' : 'communities.home.memberRoleHint') }}
+          </p>
+        </div>
+      </section>
+
+      <section class="home-panel" aria-labelledby="workspace-actions-heading">
+        <div class="home-panel__head">
+          <h2 id="workspace-actions-heading" class="ib-panel__title">{{ t('communities.home.actionsTitle') }}</h2>
+        </div>
+
+        <div class="home-actions">
           @if (store.canRename()) {
-            <button
-              type="button"
-              ibButton
-              variant="secondary"
-              size="sm"
-              [disabled]="isSaving()"
-              (click)="openRename()"
-            >
-              <svg lucidePencil [size]="15" aria-hidden="true" />
-              <span>{{ t('communities.actions.rename') }}</span>
+            <button type="button" class="home-action-row" [disabled]="isSaving()" (click)="openRename()">
+              <span class="home-action-row__copy">
+                <span class="home-action-row__title">{{ t('communities.home.renameActionTitle') }}</span>
+                <span class="home-action-row__desc">{{ t('communities.home.renameActionDesc') }}</span>
+              </span>
+              <svg lucideChevronRight [size]="16" class="home-action-row__arrow" aria-hidden="true" />
             </button>
           }
-        </div>
-      </header>
-    </ib-card>
 
-    <ib-card [title]="t('communities.home.welcomeTitle', { name: current.name })">
-      <div class="community-welcome__body grid min-w-0 grid-cols-1 gap-2 py-1 text-sm">
-        <p>{{ t('communities.home.welcomeBody') }}</p>
-        <p class="community-welcome__hint">{{ t('communities.home.welcomeNext') }}</p>
-      </div>
-    </ib-card>
+          <a class="home-action-row" routerLink="/app/communities">
+            <span class="home-action-row__copy">
+              <span class="home-action-row__title">{{ t('communities.home.allCommunitiesActionTitle') }}</span>
+              <span class="home-action-row__desc">{{ t('communities.home.allCommunitiesActionDesc') }}</span>
+            </span>
+            <svg lucideChevronRight [size]="16" class="home-action-row__arrow" aria-hidden="true" />
+          </a>
+
+          <a class="home-action-row" routerLink="/app/communities/new" [state]="createReturnState()">
+            <span class="home-action-row__copy">
+              <span class="home-action-row__title">{{ t('communities.home.addActionTitle') }}</span>
+              <span class="home-action-row__desc">{{ t('communities.home.addActionDesc') }}</span>
+            </span>
+            <svg lucideChevronRight [size]="16" class="home-action-row__arrow" aria-hidden="true" />
+          </a>
+        </div>
+      </section>
+    </div>
 
     @defer (when renameOpen()) {
       @if (renameOpen()) {

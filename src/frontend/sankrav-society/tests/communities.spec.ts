@@ -150,31 +150,30 @@ test('supports keyboard/mobile switching, back navigation, rename 409 recovery, 
   // Open B (non-admin) -> Rename hidden
   await page.locator(`a[href="/app/communities/${ID_B}"]`).click();
   await expect(page).toHaveURL(new RegExp(`/app/communities/${ID_B}$`));
-  await expect(page.getByRole('button', { name: 'Rename' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /Rename/ })).toHaveCount(0);
 
   // Switch via keyboard to A (admin)
   await page.getByRole('button', { name: 'Switch community' }).click();
   await expect(page.getByRole('menu')).toBeVisible();
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL(new RegExp(`/app/communities/${ID_A}$`));
-  await expect(page.getByRole('button', { name: 'Rename' })).toBeVisible();
+  const renameBtn = page.getByRole('button', { name: 'Rename community' }).first();
+  await expect(renameBtn).toBeVisible();
 
-  // Dark theme accessibility check on home (wait for settled dark ink token before axe scan)
+  // Dark theme accessibility check on home (open mobile drawer -> Dark -> close drawer)
   await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.getByRole('button', { name: 'Open menu' }).click();
   await page.getByText('Dark', { exact: true }).click();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
-  await expect(page.locator('.community-welcome__body p').first()).toHaveCSS('color', 'rgb(209, 213, 219)');
+  await page.getByRole('button', { name: 'Close menu' }).click();
+  await expect(page.locator('.home-note')).toHaveCSS('color', 'rgb(209, 213, 219)');
   await expectNoSeriousA11yViolations(page);
-
-  // Rename with 409 conflict -> displays latest name -> resubmit updates heading
-  await page.getByRole('button', { name: 'Rename' }).click();
+  await renameBtn.click();
   await page.locator('#rename-community-name').fill('Sri Sai Residency');
   await page.getByRole('button', { name: 'Save changes' }).click();
   await expect(page.getByRole('alert')).toContainText('Sri Sai Phase 1');
   await page.getByRole('button', { name: 'Save changes' }).click();
   await expect(page.getByRole('heading', { name: 'Sri Sai Residency', exact: true })).toBeVisible();
-
-  // Back navigation returns to B and revalidates
   await page.goBack();
   await expect(page).toHaveURL(new RegExp(`/app/communities/${ID_B}$`));
 });
@@ -260,7 +259,7 @@ test('reloads switcher list cleanly after delayed list is invalidated by a succe
   await page.keyboard.press('Escape');
 
   // Rename A successfully
-  await page.getByRole('button', { name: 'Rename' }).click();
+  await page.getByRole('button', { name: 'Rename community' }).first().click();
   await page.locator('#rename-community-name').fill('Sri Sai Updated');
   await page.getByRole('button', { name: 'Save changes' }).click();
   await expect(page.getByRole('heading', { name: 'Sri Sai Updated', exact: true })).toBeVisible();
@@ -308,17 +307,75 @@ test('wraps 120-character unbroken community names without horizontal overflow a
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
   await page.keyboard.press('Escape');
 
-  // Rename to 120x 'M' so heading, welcome card, AND success notice banner all display 120 unbroken chars
-  await page.getByRole('button', { name: 'Rename' }).click();
+  // Rename to 120x 'M' so heading, workspace summary, AND success notice banner all display 120 unbroken chars
+  await page.getByRole('button', { name: 'Rename community' }).first().click();
   await page.locator('#rename-community-name').fill(renamedLong);
   await page.getByRole('button', { name: 'Save changes' }).click();
   await expect(page.getByRole('heading', { name: renamedLong, exact: true })).toBeVisible();
   await expect(page.getByRole('status')).toContainText(renamedLong);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
 
-  // My communities list with 120x 'M'
-  await page.getByRole('link', { name: 'My communities' }).click();
+  // My communities list with 120x 'M' (via bottom nav on 360px mobile)
+  await page.getByRole('link', { name: 'Communities', exact: true }).click();
   await expect(page).toHaveURL(/\/app\/communities$/);
   await expect(page.getByText(renamedLong, { exact: true })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
+
+  // 120-char unbroken search empty state wraps cleanly inside its container at 360px
+  await page.getByRole('searchbox', { name: 'Filter communities' }).fill('Q'.repeat(120));
+  const emptyMsg = page.locator('.directory-empty');
+  await expect(emptyMsg).toBeVisible();
+  const emptyOverflow = await emptyMsg.evaluate(el => el.scrollWidth > el.clientWidth);
+  expect(emptyOverflow).toBe(false);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
+});
+
+test('keeps desktop account popover accessible, traps mobile drawer focus, and keeps route nav state accurate', async ({
+  page,
+}) => {
+  await mockAuth(page);
+  const current: MockCommunity = {
+    id: ID_A,
+    name: 'Sri Sai Avenue',
+    roles: ['Administrator'],
+    version: 1,
+    canRename: true,
+  };
+  await page.route('**/api/communities', route =>
+    route.fulfill({ json: [{ id: current.id, name: current.name, roles: current.roles }] }),
+  );
+  await page.route(`**/api/communities/${ID_A}`, route => route.fulfill({ json: current }));
+
+  // Desktop: open Account popover -> axe clean; navigate Home -> New -> breadcrumb updates to Add an apartment
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto(`/app/communities/${ID_A}`);
+  await expect(page.locator('.header-crumb__current')).toHaveText('Sri Sai Avenue');
+  await page.getByRole('button', { name: 'Account and appearance' }).click();
+  await expect(page.getByRole('dialog', { name: 'Account and appearance' })).toBeVisible();
+  await expectNoSeriousA11yViolations(page);
+  await page.keyboard.press('Escape');
+
+  await page.locator('.shell-sidebar a[href="/app/communities/new"]').click();
+  await expect(page).toHaveURL(/\/app\/communities\/new$/);
+  await expect(page.locator('.header-crumb__current')).toHaveText('Add an apartment');
+  await expect(page.getByRole('button', { name: 'Switch community' })).toHaveCount(0);
+
+  // Mobile 360px: on directory only Communities is active; drawer traps focus and restores it on Escape
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.goto('/app/communities');
+  await expect(page.locator('.mobile-bottom-nav [aria-current="page"]')).toHaveCount(1);
+  await expect(page.locator('.mobile-bottom-nav [aria-current="page"]')).toHaveText('Communities');
+
+  const openMenu = page.getByRole('button', { name: 'Open menu' });
+  await openMenu.click();
+  await expect(page.locator('.ib-sheet-drawer')).toBeVisible();
+  const focusInDrawer = () => page.evaluate(() => Boolean(document.activeElement?.closest('.ib-sheet-drawer')));
+  await expect.poll(focusInDrawer).toBe(true);
+  for (let i = 0; i < 14; i++) {
+    await page.keyboard.press('Tab');
+    expect(await focusInDrawer()).toBe(true);
+  }
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.ib-sheet-drawer')).toHaveCount(0);
+  await expect(openMenu).toBeFocused();
 });

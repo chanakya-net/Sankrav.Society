@@ -4,17 +4,16 @@
     #origin="cdkOverlayOrigin"
     cdkOverlayOrigin
     type="button"
-    ibButton
-    variant="outline"
-    size="sm"
+    class="switcher-trigger"
     aria-haspopup="menu"
+    [attr.aria-label]="t('communities.actions.switchCommunity')"
     [attr.aria-expanded]="open()"
     [disabled]="disabled()"
     (click)="toggle()"
   >
-    <svg lucideArrowLeftRight [size]="16" aria-hidden="true" />
-    <span>{{ t('communities.actions.switchCommunity') }}</span>
-    <svg lucideChevronDown [size]="14" aria-hidden="true" />
+    <svg lucideBuilding2 [size]="16" class="switcher-trigger__icon shrink-0" aria-hidden="true" />
+    <span class="switcher-trigger__name">{{ currentName() }}</span>
+    <svg lucideChevronDown [size]="15" class="shrink-0" aria-hidden="true" />
   </button>
 
   <ng-template
@@ -28,7 +27,7 @@
     (detach)="close(false)"
   >
     <div
-      class="ib-autocomplete__panel ib-select-panel w-80 max-w-[calc(100vw-2rem)] p-1.5"
+      class="ib-autocomplete__panel ib-select-panel w-80 max-w-[calc(100vw-1.5rem)] p-1.5"
       role="menu"
       tabindex="-1"
       [attr.aria-label]="t('communities.home.switcherLabel')"

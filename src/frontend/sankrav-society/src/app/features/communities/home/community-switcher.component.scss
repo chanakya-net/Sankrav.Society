@@ -1,3 +1,48 @@
+:host {
+  display: inline-flex;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.switcher-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: var(--ib-touch-min);
+  max-width: var(--ib-switcher-max-w);
+  min-width: 0;
+  padding: 0 0.75rem;
+  border: 1px solid var(--ib-border-strong);
+  border-radius: var(--ib-radius-md);
+  background: var(--ib-surface);
+  color: var(--ib-ink);
+  font-family: var(--ib-font-display);
+  font-size: 0.875rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 140ms ease, border-color 140ms ease;
+
+  &:hover:not(:disabled) {
+    background: var(--ib-surface-2);
+  }
+
+  &:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+  }
+}
+
+.switcher-trigger__icon {
+  color: var(--ib-primary-ink);
+}
+
+.switcher-trigger__name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .switcher-item {
   border: 0;
   background: transparent;
@@ -26,4 +71,11 @@
 
 .switcher-status--error {
   color: var(--ib-danger-fg);
+}
+
+@media (max-width: 960px) {
+  .switcher-trigger {
+    max-width: 100%;
+    padding: 0 0.625rem;
+  }
 }

@@ -13,7 +13,7 @@ import { CommunitiesStore } from '../communities.store';
     <ib-card *transloco="let t">
       @if (store.listStatus() === 'error') {
         <div class="grid gap-3 py-1">
-          <h2 class="ib-panel__title" data-route-heading tabindex="-1">{{ t('communities.entry.heading') }}</h2>
+          <h1 class="ib-panel__title" data-route-heading tabindex="-1">{{ t('communities.entry.heading') }}</h1>
           <ib-error-banner
             [message]="t(store.listError() ?? 'communities.errors.unavailable')"
             [retryLabel]="t('communities.entry.retry')"

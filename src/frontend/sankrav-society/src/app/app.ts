@@ -1,16 +1,12 @@
-import { FormSectionStylesComponent, IbCardComponent, IbThemeToggleComponent } from '@sankrav.society/ui/entry';
-import { IbThemeService } from '@sankrav.society/ui/theme';
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component } from '@angular/core';
 import { RouterOutlet } from '@angular/router';
-import { TranslocoDirective } from '@jsverse/transloco';
+import { FormSectionStylesComponent } from '@sankrav.society/ui/entry';
 
 @Component({
   selector: 'app-root',
-  imports: [RouterOutlet, TranslocoDirective, FormSectionStylesComponent, IbCardComponent, IbThemeToggleComponent],
+  imports: [RouterOutlet, FormSectionStylesComponent],
   templateUrl: './app.html',
   styleUrl: './app.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class App {
-  protected readonly theme = inject(IbThemeService);
-}
+export class App {}

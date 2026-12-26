@@ -114,7 +114,7 @@ export function fillValidCreateForm(root: HTMLElement): void {
 }
 
 export function findButton(root: ParentNode, text: string): HTMLButtonElement | undefined {
-  return Array.from(root.querySelectorAll<HTMLButtonElement>('button')).find(button =>
-    button.textContent?.includes(text),
+  return Array.from(root.querySelectorAll<HTMLButtonElement>('button')).find(
+    button => button.textContent?.includes(text) || button.getAttribute('aria-label')?.includes(text),
   );
 }
