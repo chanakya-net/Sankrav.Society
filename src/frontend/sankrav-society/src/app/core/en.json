@@ -12,6 +12,7 @@
   "signOut": "Sign out of Society",
   "unavailable": "Sign-in is temporarily unavailable. Please try again.",
   "failed": "We couldn’t verify this sign-in. Start again in this tab.",
+  "expired": "Your session expired. Sign in again to continue.",
   "logoutFailed": "Sign-out failed. Please try again.",
   "intro": "Use your Sankrav account to continue."
 }

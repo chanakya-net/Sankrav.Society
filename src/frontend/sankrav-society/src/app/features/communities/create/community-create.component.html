@@ -1,0 +1,202 @@
+<ib-card *transloco="let t">
+  <header class="ib-page-header mb-1">
+    <div class="ib-page-header__copy">
+      <h2 class="ib-page-title" data-route-heading tabindex="-1">{{ t('communities.create.title') }}</h2>
+      <p class="ib-subtitle">{{ t('communities.create.subtitle') }}</p>
+    </div>
+  </header>
+
+  @if (store.createError(); as errorKey) {
+    <ib-error-banner
+      [message]="t(errorKey)"
+      [retryLabel]="t(store.needsCreateReconcileRetry() ? 'communities.actions.retryLoad' : 'communities.actions.retry')"
+      (retry)="retryError()"
+    />
+  }
+
+  <form class="grid gap-4" novalidate (submit)="submit($event)">
+    <section class="ib-form-section" aria-labelledby="community-details-heading">
+      <h3 class="ib-section-label" id="community-details-heading">{{ t('communities.create.detailsSection') }}</h3>
+
+      <div class="ib-form-grid">
+        <div class="ib-form-grid__wide">
+          <app-community-name-field
+            inputId="create-community-name"
+            [value]="name()"
+            [errorKey]="fieldErrors().name ?? null"
+            [disabled]="saving()"
+            (valueChange)="updateField('name', $event)"
+            (blurred)="markTouched('name')"
+          />
+        </div>
+
+        <div class="ib-field ib-form-grid__wide">
+          <label for="create-community-address">
+            {{ t('communities.create.addressLabel') }}
+            <span class="ib-required" aria-hidden="true"></span>
+          </label>
+          <textarea
+            #addressEl
+            id="create-community-address"
+            class="ib-textarea"
+            rows="3"
+            autocomplete="street-address"
+            [value]="address()"
+            [placeholder]="t('communities.create.addressPlaceholder')"
+            [disabled]="saving()"
+            [attr.required]="true"
+            [attr.aria-required]="'true'"
+            [attr.aria-invalid]="fieldErrors().address ? 'true' : null"
+            [attr.aria-describedby]="fieldErrors().address ? 'create-community-address-error' : 'create-community-address-hint'"
+            (input)="onTextInput('address', $event)"
+            (blur)="markTouched('address')"
+          ></textarea>
+          <span class="ib-field__hint" id="create-community-address-hint">{{ t('communities.create.addressHint') }}</span>
+          @if (fieldErrors().address; as err) {
+            <p class="ib-field__error" role="alert" id="create-community-address-error">{{ t(err) }}</p>
+          }
+        </div>
+
+        <div class="ib-field">
+          <label for="create-community-state">
+            {{ t('communities.create.stateLabel') }}
+            <span class="ib-required" aria-hidden="true"></span>
+          </label>
+          <select
+            #stateEl
+            id="create-community-state"
+            class="ib-select"
+            autocomplete="address-level1"
+            [value]="stateCode()"
+            [disabled]="saving()"
+            [attr.required]="true"
+            [attr.aria-required]="'true'"
+            [attr.aria-invalid]="fieldErrors().stateCode ? 'true' : null"
+            [attr.aria-describedby]="fieldErrors().stateCode ? 'create-community-state-error' : null"
+            (change)="onTextInput('stateCode', $event)"
+            (blur)="markTouched('stateCode')"
+          >
+            <option value="">{{ t('communities.create.statePlaceholder') }}</option>
+            @for (code of stateCodes; track code) {
+              <option [value]="code">{{ t('communities.states.' + code) }}</option>
+            }
+          </select>
+          @if (fieldErrors().stateCode; as err) {
+            <p class="ib-field__error" role="alert" id="create-community-state-error">{{ t(err) }}</p>
+          }
+        </div>
+
+        <div class="ib-field">
+          <label for="create-community-pin">
+            {{ t('communities.create.pinLabel') }}
+            <span class="ib-required" aria-hidden="true"></span>
+          </label>
+          <input
+            #pinEl
+            id="create-community-pin"
+            class="ib-input ib-num"
+            type="text"
+            inputmode="numeric"
+            autocomplete="postal-code"
+            [value]="pinCode()"
+            [placeholder]="t('communities.create.pinPlaceholder')"
+            [disabled]="saving()"
+            [attr.required]="true"
+            [attr.aria-required]="'true'"
+            [attr.aria-invalid]="fieldErrors().pinCode ? 'true' : null"
+            [attr.aria-describedby]="fieldErrors().pinCode ? 'create-community-pin-error' : 'create-community-pin-hint'"
+            (input)="onTextInput('pinCode', $event)"
+            (blur)="markTouched('pinCode')"
+          />
+          <span class="ib-field__hint" id="create-community-pin-hint">{{ t('communities.create.pinHint') }}</span>
+          @if (fieldErrors().pinCode; as err) {
+            <p class="ib-field__error" role="alert" id="create-community-pin-error">{{ t(err) }}</p>
+          }
+        </div>
+      </div>
+    </section>
+
+    <section class="ib-form-section" aria-labelledby="community-contact-heading">
+      <h3 class="ib-section-label" id="community-contact-heading">{{ t('communities.create.contactSection') }}</h3>
+
+      <div class="ib-form-grid">
+        <div class="ib-field">
+          <label for="create-community-phone">
+            {{ t('communities.create.phoneLabel') }}
+            <span class="ib-required" aria-hidden="true"></span>
+          </label>
+          <input
+            #phoneEl
+            id="create-community-phone"
+            class="ib-input ib-num"
+            type="tel"
+            inputmode="tel"
+            autocomplete="tel"
+            [value]="contactPhone()"
+            [placeholder]="t('communities.create.phonePlaceholder')"
+            [disabled]="saving()"
+            [attr.required]="true"
+            [attr.aria-required]="'true'"
+            [attr.aria-invalid]="fieldErrors().contactPhone ? 'true' : null"
+            [attr.aria-describedby]="fieldErrors().contactPhone ? 'create-community-phone-error' : 'create-community-phone-hint'"
+            (input)="onTextInput('contactPhone', $event)"
+            (blur)="markTouched('contactPhone')"
+          />
+          <span class="ib-field__hint" id="create-community-phone-hint">{{ t('communities.create.phoneHint') }}</span>
+          @if (fieldErrors().contactPhone; as err) {
+            <p class="ib-field__error" role="alert" id="create-community-phone-error">{{ t(err) }}</p>
+          }
+        </div>
+
+        <div class="ib-field">
+          <label for="create-community-email">
+            {{ t('communities.create.emailLabel') }}
+            <span class="ib-required" aria-hidden="true"></span>
+          </label>
+          <input
+            #emailEl
+            id="create-community-email"
+            class="ib-input"
+            type="email"
+            autocomplete="email"
+            [value]="contactEmail()"
+            [placeholder]="t('communities.create.emailPlaceholder')"
+            [disabled]="saving()"
+            [attr.required]="true"
+            [attr.aria-required]="'true'"
+            [attr.aria-invalid]="fieldErrors().contactEmail ? 'true' : null"
+            [attr.aria-describedby]="fieldErrors().contactEmail ? 'create-community-email-error' : null"
+            (input)="onTextInput('contactEmail', $event)"
+            (blur)="markTouched('contactEmail')"
+          />
+          @if (fieldErrors().contactEmail; as err) {
+            <p class="ib-field__error" role="alert" id="create-community-email-error">{{ t(err) }}</p>
+          }
+        </div>
+      </div>
+    </section>
+
+    <div class="grid gap-3">
+      <p class="ib-field__hint">{{ t('communities.create.adminNote') }}</p>
+
+      @if (saving()) {
+        <p class="flex items-center gap-2 text-sm" role="status" aria-live="polite">
+          <span class="ib-spinner" aria-hidden="true"></span>
+          <span>{{ t(store.createStatus() === 'reconciling' ? 'communities.create.reconciling' : 'communities.create.saving') }}</span>
+        </p>
+      }
+
+      <div class="ib-actions">
+        <button ibButton type="submit" variant="primary" [disabled]="saving()" [loading]="saving()">
+          {{ t('communities.actions.createCommunity') }}
+        </button>
+
+        @if (showCancel()) {
+          <button ibButton type="button" variant="outline" [disabled]="saving()" (click)="cancel()">
+            {{ t('communities.actions.cancel') }}
+          </button>
+        }
+      </div>
+    </div>
+  </form>
+</ib-card>

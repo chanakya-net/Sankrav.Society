@@ -1,5 +1,4 @@
 import { provideHttpClient } from '@angular/common/http';
-import { provideAnimationsAsync } from '@angular/platform-browser/animations/async';
 import { IB_THEME_APP_ID, IbThemeService } from '@sankrav.society/ui/theme';
 import { inject, provideAppInitializer, isDevMode, type ApplicationConfig } from '@angular/core';
 import { provideRouter } from '@angular/router';
@@ -22,7 +21,6 @@ export const appConfig: ApplicationConfig = {
     provideAppInitializer(() => {
       inject(IbThemeService);
     }),
-    provideAnimationsAsync(),
     provideHttpClient(),
     provideRouter(routes),
     provideStore({ session: sessionReducer }),

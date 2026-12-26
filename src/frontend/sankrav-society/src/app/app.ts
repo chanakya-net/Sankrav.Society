@@ -1,4 +1,4 @@
-import { FormSectionStylesComponent, IbCardComponent, IbThemeToggleComponent } from '@sankrav.society/ui';
+import { FormSectionStylesComponent, IbCardComponent, IbThemeToggleComponent } from '@sankrav.society/ui/entry';
 import { IbThemeService } from '@sankrav.society/ui/theme';
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { RouterOutlet } from '@angular/router';

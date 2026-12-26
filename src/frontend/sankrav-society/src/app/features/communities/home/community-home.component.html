@@ -1,0 +1,75 @@
+<div *transloco="let t" class="grid min-w-0 grid-cols-1 gap-5">
+  @if (store.detailStatus() === 'loading') {
+    <ib-card>
+      <div class="flex items-center gap-3 py-4" role="status" aria-live="polite">
+        <span class="ib-spinner" aria-hidden="true"></span>
+        <span>{{ t('communities.home.loading') }}</span>
+      </div>
+    </ib-card>
+  } @else if (store.detailStatus() === 'error') {
+    <ib-card>
+      <ib-error-banner
+        [message]="t(store.detailError() ?? 'communities.errors.detailUnavailable')"
+        [retryLabel]="t('communities.actions.retry')"
+        (retry)="retry()"
+      />
+    </ib-card>
+  } @else if (detail(); as current) {
+    <ib-card>
+      <header class="ib-page-header mb-0">
+        <div class="ib-page-header__copy grid min-w-0 grid-cols-1 gap-2">
+          <h2 class="ib-page-title min-w-0" data-route-heading tabindex="-1">{{ current.name }}</h2>
+
+          <div class="flex flex-wrap items-center gap-2">
+            <app-community-role-tags
+              [roles]="current.roles"
+              [ariaLabel]="t('communities.home.rolesLabel')"
+            />
+            @if (store.activeReference(); as ref) {
+              <ib-tag tone="neutral" class="ib-num">
+                {{ t('communities.home.referenceLabel', { ref }) }}
+              </ib-tag>
+            }
+          </div>
+        </div>
+
+        <div class="ib-page-header__actions">
+          <app-community-switcher [currentId]="current.id" [disabled]="isSaving()" />
+
+          @if (store.canRename()) {
+            <button
+              type="button"
+              ibButton
+              variant="secondary"
+              size="sm"
+              [disabled]="isSaving()"
+              (click)="openRename()"
+            >
+              <svg lucidePencil [size]="15" aria-hidden="true" />
+              <span>{{ t('communities.actions.rename') }}</span>
+            </button>
+          }
+        </div>
+      </header>
+    </ib-card>
+
+    <ib-card [title]="t('communities.home.welcomeTitle', { name: current.name })">
+      <div class="community-welcome__body grid min-w-0 grid-cols-1 gap-2 py-1 text-sm">
+        <p>{{ t('communities.home.welcomeBody') }}</p>
+        <p class="community-welcome__hint">{{ t('communities.home.welcomeNext') }}</p>
+      </div>
+    </ib-card>
+
+    @defer (when renameOpen()) {
+      @if (renameOpen()) {
+        <app-community-rename-dialog
+          [communityId]="current.id"
+          [initialName]="current.name"
+          [initialVersion]="current.version"
+          (dirtyChange)="renameDirty.set($event)"
+          (closed)="closeRename()"
+        />
+      }
+    }
+  }
+</div>

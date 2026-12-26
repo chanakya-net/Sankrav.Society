@@ -1,0 +1,29 @@
+.switcher-item {
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.switcher-item__name {
+  overflow-wrap: anywhere;
+}
+
+.switcher-item__ref {
+  color: var(--ib-muted);
+}
+
+.switcher-item__action--primary {
+  color: var(--ib-primary-ink);
+}
+
+.switcher-divider {
+  background: var(--ib-border);
+}
+
+.switcher-status {
+  color: var(--ib-muted);
+}
+
+.switcher-status--error {
+  color: var(--ib-danger-fg);
+}

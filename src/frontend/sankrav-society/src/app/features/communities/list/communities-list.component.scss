@@ -1,0 +1,37 @@
+:host {
+  display: block;
+  min-width: 0;
+}
+
+.community-row {
+  min-height: var(--ib-touch-min);
+  border: 1px solid var(--ib-border);
+  border-radius: var(--ib-radius-md);
+  background: var(--ib-surface);
+  color: var(--ib-ink);
+  text-decoration: none;
+  transition: border-color 140ms ease, background-color 140ms ease;
+}
+
+.community-row:hover {
+  border-color: var(--ib-border-strong);
+  background: var(--ib-surface-2);
+}
+
+.community-row--current {
+  border-color: var(--ib-primary-border);
+  background: var(--ib-primary-soft);
+}
+
+.community-row__icon {
+  color: var(--ib-primary-ink);
+}
+
+.community-row__name {
+  font-family: var(--ib-font-display);
+  overflow-wrap: anywhere;
+}
+
+.community-row__chevron {
+  color: var(--ib-muted);
+}

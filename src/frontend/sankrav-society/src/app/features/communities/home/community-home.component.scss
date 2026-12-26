@@ -1,0 +1,14 @@
+:host {
+  display: block;
+  min-width: 0;
+}
+
+.community-welcome__body {
+  color: var(--ib-ink-2);
+  overflow-wrap: anywhere;
+}
+
+.community-welcome__hint {
+  color: var(--ib-muted);
+  overflow-wrap: anywhere;
+}

@@ -30,6 +30,7 @@
     "@microsoft/signalr": "^10.0.0",
     "@ngrx/effects": "^22.0.1",
     "@ngrx/entity": "^22.0.1",
+    "@ngrx/signals": "^22.0.1",
     "@ngrx/store": "^22.0.1",
     "@ngrx/store-devtools": "^22.0.1",
     "@sankrav.society/api": "workspace:*",

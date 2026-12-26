@@ -1,0 +1,53 @@
+<div *transloco="let t" class="grid min-w-0 grid-cols-1 gap-5">
+  <nav
+    class="communities-bar flex min-w-0 flex-wrap items-center justify-between gap-3 px-3 py-2"
+    [attr.aria-label]="t('communities.shell.navLabel')"
+  >
+    <a ibButton variant="ghost" size="sm" routerLink="/app/communities">
+      <svg lucideBuilding2 [size]="16" aria-hidden="true" />
+      <span>{{ t('communities.shell.myCommunities') }}</span>
+    </a>
+
+    <button
+      type="button"
+      ibButton
+      variant="outline"
+      size="sm"
+      [disabled]="signingOut() || store.isBusyWriting()"
+      [loading]="signingOut()"
+      (click)="logout()"
+    >
+      <svg lucideLogOut [size]="16" aria-hidden="true" />
+      <span>{{ t('signOut') }}</span>
+    </button>
+  </nav>
+
+  @if (login.state() === 'logoutFailed') {
+    <ib-error-banner [message]="t('logoutFailed')" />
+  }
+
+  @if (noticeView(); as notice) {
+    <div
+      class="communities-notice flex min-w-0 items-center justify-between gap-3 px-3.5 py-2.5 text-sm leading-snug"
+      [class.communities-notice--success]="notice.tone === 'success'"
+      [class.communities-notice--warn]="notice.tone === 'warn'"
+      role="status"
+      aria-live="polite"
+    >
+      <span class="communities-notice__text min-w-0 flex-1">{{ t(notice.key, notice.params) }}</span>
+      <button
+        type="button"
+        ibButton
+        variant="ghost"
+        size="icon"
+        [attr.aria-label]="t('communities.shell.dismissNotice')"
+        (click)="dismissNotice()"
+      >
+        <svg lucideX [size]="16" aria-hidden="true" />
+      </button>
+    </div>
+  }
+
+  <router-outlet />
+  <ib-confirm-host />
+</div>

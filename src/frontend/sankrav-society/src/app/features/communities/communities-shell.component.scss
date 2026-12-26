@@ -1,0 +1,31 @@
+:host {
+  display: block;
+  min-width: 0;
+}
+
+.communities-bar {
+  border: 1px solid var(--ib-border);
+  border-radius: var(--ib-radius-lg);
+  background: var(--ib-surface);
+}
+
+.communities-notice {
+  border: 1px solid var(--ib-border);
+  border-radius: var(--ib-radius-md);
+}
+
+.communities-notice__text {
+  overflow-wrap: anywhere;
+}
+
+.communities-notice--success {
+  border-color: var(--ib-success-border);
+  background: var(--ib-success-bg);
+  color: var(--ib-success-fg);
+}
+
+.communities-notice--warn {
+  border-color: var(--ib-warn-border);
+  background: var(--ib-warn-bg);
+  color: var(--ib-warn-fg);
+}

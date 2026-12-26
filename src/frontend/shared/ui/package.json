@@ -2,8 +2,10 @@
   "name": "@sankrav.society/ui",
   "version": "0.0.0",
   "private": true,
+  "sideEffects": ["*.css"],
   "exports": {
     ".": "./src/index.ts",
+    "./entry": "./src/entry.ts",
     "./shell": "./src/shell.ts",
     "./theme": "./src/theme/ib-theme.service.ts",
     "./styles/*": "./styles/*"
