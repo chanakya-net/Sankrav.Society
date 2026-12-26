@@ -61,6 +61,7 @@ with the migration owner, replacing `society_runtime` with the API's restricted 
 ```sh
 psql -v ON_ERROR_STOP=1 -f migrations/002_communities.sql
 psql -v ON_ERROR_STOP=1 -v runtime=society_runtime -f migrations/002_communities_grants.sql
+psql -v ON_ERROR_STOP=1 -f migrations/003_signal_retries.sql
 ```
 
 Keep the runtime role separate from the migration owner. It must have neither superuser
