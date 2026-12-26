@@ -27,6 +27,8 @@ public sealed class DatabaseFixture : IAsyncLifetime
         await migration.ExecuteNonQueryAsync();
         migration.CommandText = await File.ReadAllTextAsync("002_communities.sql");
         await migration.ExecuteNonQueryAsync();
+        migration.CommandText = await File.ReadAllTextAsync("003_signal_retries.sql");
+        await migration.ExecuteNonQueryAsync();
         migration.CommandText = await File.ReadAllTextAsync("003_owners.sql");
         await migration.ExecuteNonQueryAsync();
         migration.CommandText = await File.ReadAllTextAsync("004_owners_rls_plan.sql");

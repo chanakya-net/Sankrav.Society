@@ -9,6 +9,7 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA society_login TO so
 \i /migrations/002_communities.sql
 \set runtime society_runtime
 \i /migrations/002_communities_grants.sql
+\i /migrations/003_signal_retries.sql
 \i /migrations/003_owners.sql
 \i /migrations/003_owners_grants.sql
 \i /migrations/004_owners_rls_plan.sql

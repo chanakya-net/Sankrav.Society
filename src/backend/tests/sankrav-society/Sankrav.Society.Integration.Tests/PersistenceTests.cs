@@ -43,10 +43,25 @@ public sealed class PersistenceTests(DatabaseFixture fixture) : IClassFixture<Da
         });
         await new Maintenance(first).SendAsync(product, Ct);
         var queued = Assert.Single(sent, item => item.Sub == "bob");
-        await second.Database.ExecuteSqlRawAsync("UPDATE society_login.signals SET due=now()");
+        await second.Database.ExecuteSqlRawAsync("UPDATE society_login.signals SET due=now(),attempts=10");
+        product.SignalAsync(Arg.Any<Signal>(), Ct).Returns(Task.FromException<Receipt>(
+            new IdentityClientException("unavailable", 503) { RetryAfterSeconds = 300 }));
+        await new Maintenance(second).SendAsync(product, Ct);
+        Assert.True(await first.Database.SqlQueryRaw<bool>("""
+            SELECT due>now()+interval '290 seconds' AS "Value" FROM society_login.signals s
+            JOIN society_login.links l ON l.id=s.link WHERE l.subject='bob'
+            """).SingleAsync(Ct));
+        await first.Database.ExecuteSqlRawAsync("UPDATE society_login.signals SET due=now()");
+        await new Maintenance(first).SendAsync(product, Ct);
+        await new Maintenance(second).SendAsync(product, Ct);
+        Assert.True(await first.Database.SqlQueryRaw<bool>("""
+            SELECT parked AND attempts=12 AS "Value" FROM society_login.signals s
+            JOIN society_login.links l ON l.id=s.link WHERE l.subject='bob'
+            """).SingleAsync(Ct));
+        await second.Database.ExecuteSqlRawAsync("UPDATE society_login.signals SET attempts=0,parked=false,due=now()");
         product.SignalAsync(Arg.Any<Signal>(), Ct).Returns(call => new Receipt(call.Arg<Signal>().Id, true));
         await new Maintenance(second).SendAsync(product, Ct);
-        await product.Received(2).SignalAsync(queued, Ct);
+        await product.Received(4).SignalAsync(queued, Ct);
     }
 
     [Fact]
