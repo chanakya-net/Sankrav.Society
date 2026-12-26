@@ -9,7 +9,7 @@ import {
   findButton,
   setField,
   setupCommunitiesTest,
-} from './communities-helpers.spec';
+} from '../../../../tests/support/communities-helpers';
 
 it('renders home switcher keyboard navigation, hides Rename for non-admins, and resolves 409 conflicts', async () => {
   const renameMock = vi

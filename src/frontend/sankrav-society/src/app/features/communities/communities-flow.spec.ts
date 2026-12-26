@@ -11,7 +11,7 @@ import {
   findButton,
   setField,
   setupCommunitiesTest,
-} from './communities-helpers.spec';
+} from '../../../../tests/support/communities-helpers';
 
 it('routes /app to onboarding for 0, home for 1, chooser for many, and shows Retry on outage', async () => {
   const empty = await setupCommunitiesTest({ list: vi.fn(() => of([])) });

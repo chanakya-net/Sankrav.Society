@@ -4,7 +4,7 @@ import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { of, throwError, type Observable } from 'rxjs';
-import { appConfig } from '../../app.config';
+import { appConfig } from '../../src/app/app.config';
 
 export const ID_A = '11111111-1111-4111-8111-111111111111';
 export const ID_B = '22222222-2222-4222-8222-222222222222';
@@ -118,9 +118,3 @@ export function findButton(root: ParentNode, text: string): HTMLButtonElement | 
     button.textContent?.includes(text),
   );
 }
-
-it('provides distinct default community fixtures', () => {
-  expect(ID_A).not.toBe(ID_B);
-  expect(DETAIL_A.canRename).toBe(true);
-  expect(DETAIL_B.canRename).toBe(false);
-});
