@@ -35,6 +35,7 @@ it('renders home switcher keyboard navigation, hides Rename for non-admins, and 
   const root = harness.routeNativeElement as HTMLElement;
   expect(root.textContent).toContain('Lotus Heights');
   expect(findButton(root, 'Rename')).toBeUndefined();
+  expect(findButton(root, 'Add owners')).toBeUndefined();
 
   findButton(root, 'Switch community')?.click();
   await harness.fixture.whenStable();
@@ -216,7 +217,10 @@ it('covers switcher toggle/loading state, rename error banner, and route guard d
   pendingList.complete();
 
   // Open rename via the Actions panel row -> clean cancel closes immediately without confirm dialog
-  root.querySelector<HTMLButtonElement>('.home-action-row')?.click();
+  const renameActionRow = Array.from(root.querySelectorAll<HTMLButtonElement>('.home-action-row')).find(btn =>
+    btn.textContent?.includes('Rename community'),
+  );
+  renameActionRow?.click();
   await vi.waitFor(() => expect(document.querySelector('#rename-community-name')).not.toBeNull());
   harness.detectChanges();
   findButton(document, 'Cancel')?.click();

@@ -10,7 +10,7 @@ for (const width of [360, 1280]) {
     await page.route('**/api/auth/session', route =>
       route.fulfill({
         status: signedIn ? 200 : 401,
-        json: { authenticated: signedIn },
+        json: signedIn ? { authenticated: true, sessionTag: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' } : { authenticated: false },
       }),
     );
     await page.route('**/api/auth/csrf', route => route.fulfill({ json: { token: 'proof' } }));
@@ -50,6 +50,7 @@ for (const width of [360, 1280]) {
     });
     await page.route('**/api/auth/logout', route => {
       expect(route.request().headers()['x-csrf']).toBe('proof');
+      expect(route.request().headers()['x-session-tag']).toBe('aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa');
       signedIn = false;
       return route.fulfill({ status: 204 });
     });

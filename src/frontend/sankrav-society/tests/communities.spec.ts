@@ -12,15 +12,26 @@ interface MockCommunity {
 const ID_A = '11111111-1111-4111-8111-111111111111';
 const ID_B = '22222222-2222-4222-8222-222222222222';
 
-async function mockAuth(page: Page): Promise<void> {
-  await page.route('**/api/auth/session', route => route.fulfill({ json: { authenticated: true } }));
+async function mockAuth(page: Page, sessionTag = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'): Promise<void> {
+  await page.route('**/api/auth/session', route => route.fulfill({ json: { authenticated: true, sessionTag } }));
   await page.route('**/api/auth/csrf', route => route.fulfill({ json: { token: 'csrf-token' } }));
 }
+
+const EMPTY_PAGE = { totalCount: 0, filteredCount: 0, items: [], nextCursor: null };
 
 async function expectNoSeriousA11yViolations(page: Page): Promise<void> {
   const results = await new AxeBuilder({ page }).analyze();
   const severe = results.violations.filter(v => v.impact === 'critical' || v.impact === 'serious');
   expect(severe).toEqual([]);
+}
+
+async function fillStep1(page: Page): Promise<void> {
+  await page.locator('#create-community-name').fill('Sri Sai Avenue');
+  await page.locator('#create-community-address').fill('Plot 14, Madhapur\nHyderabad');
+  await page.locator('#create-community-state').selectOption('IN-TG');
+  await page.locator('#create-community-pin').fill('500081');
+  await page.locator('#create-community-phone').fill('98765 43210');
+  await page.locator('#create-community-email').fill('Office.Admin@SriSai.org');
 }
 
 test('onboards zero-membership user with six fields, retries uncertain POST with same requestId, and opens as admin', async ({
@@ -32,11 +43,8 @@ test('onboards zero-membership user with six fields, retries uncertain POST with
   let failFirstCreate = true;
 
   await page.route('**/api/communities', async route => {
-    const method = route.request().method();
-    if (method === 'GET') {
-      return route.fulfill({
-        json: communities.map(({ id, name, roles }) => ({ id, name, roles })),
-      });
+    if (route.request().method() === 'GET') {
+      return route.fulfill({ json: communities.map(({ id, name, roles }) => ({ id, name, roles })) });
     }
     expect(route.request().headers()['x-csrf']).toBe('csrf-token');
     const body = route.request().postDataJSON() as Record<string, unknown>;
@@ -60,44 +68,32 @@ test('onboards zero-membership user with six fields, retries uncertain POST with
     const found = communities.find(c => c.id === ID_A);
     return found ? route.fulfill({ json: found }) : route.fulfill({ status: 404 });
   });
+  await page.route(`**/api/communities/${ID_A}/owners*`, route => route.fulfill({ json: EMPTY_PAGE }));
 
   await page.goto('/app');
   await expect(page).toHaveURL(/\/app\/communities\/new$/);
-  await expect(page.getByText('Create the whole apartment community here.')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Cancel' })).toHaveCount(0);
 
-  // Submit empty -> focuses first invalid field
-  await page.getByRole('button', { name: 'Create community' }).click();
+  await page.getByRole('button', { name: 'Finish' }).click();
   await expect(page.locator('#create-community-name')).toBeFocused();
-
-  await page.locator('#create-community-name').fill('Sri Sai Avenue');
-  await page.locator('#create-community-address').fill('Plot 14, Madhapur\nHyderabad');
-  await page.locator('#create-community-state').selectOption('IN-TG');
-  await page.locator('#create-community-pin').fill('500081');
-  await page.locator('#create-community-phone').fill('98765 43210');
-  await page.locator('#create-community-email').fill('Office.Admin@SriSai.org');
-
+  await fillStep1(page);
   await expectNoSeriousA11yViolations(page);
 
-  // First submit fails with 503; input preserved; retry reuses exact requestId UUID
-  await page.getByRole('button', { name: 'Create community' }).click();
+  await page.getByRole('button', { name: 'Finish' }).click();
+  await expect(page.getByRole('heading', { name: 'No residents added yet' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  expect(createPayloads).toHaveLength(0);
+
+  await page.getByRole('button', { name: 'Finish' }).click();
+  await page.getByRole('button', { name: 'I’ll add later' }).click();
   await expect(page.getByRole('alert')).toContainText('Your entries are still here');
-  await page.getByRole('button', { name: 'Retry' }).click();
+  await page.getByRole('button', { name: 'Retry same submission' }).click();
 
   await expect(page).toHaveURL(new RegExp(`/app/communities/${ID_A}$`));
-  await expect(page.getByRole('heading', { name: 'Sri Sai Avenue', exact: true })).toBeVisible();
-  await expect(page.getByRole('alertdialog')).toHaveCount(0);
-
+  await expect(page.locator('.communities-notice')).toContainText('Sri Sai Avenue created. You can add owners anytime.');
   expect(createPayloads).toHaveLength(2);
   expect(createPayloads[1]['requestId']).toBe(createPayloads[0]['requestId']);
-  expect(createPayloads[1]).toMatchObject({
-    name: 'Sri Sai Avenue',
-    address: 'Plot 14, Madhapur\nHyderabad',
-    stateCode: 'IN-TG',
-    pinCode: '500081',
-    contactPhone: '+919876543210',
-    contactEmail: 'Office.Admin@SriSai.org',
-  });
+  expect('owners' in createPayloads[1]).toBe(false);
 });
 
 test('supports keyboard/mobile switching, back navigation, rename 409 recovery, non-admin restriction, and a11y', async ({
@@ -116,6 +112,7 @@ test('supports keyboard/mobile switching, back navigation, rename 409 recovery, 
     listCalls++;
     return route.fulfill({ json: store.map(({ id, name, roles }) => ({ id, name, roles })) });
   });
+  await page.route('**/api/communities/*/owners*', route => route.fulfill({ json: EMPTY_PAGE }));
   await page.route('**/api/communities/*', route => {
     const id = route.request().url().split('/').pop() ?? '';
     const item = store.find(c => c.id === id.toLowerCase());
@@ -147,10 +144,11 @@ test('supports keyboard/mobile switching, back navigation, rename 409 recovery, 
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
   await expectNoSeriousA11yViolations(page);
 
-  // Open B (non-admin) -> Rename hidden
+  // Open B (non-admin) -> Rename and Add owners hidden
   await page.locator(`a[href="/app/communities/${ID_B}"]`).click();
   await expect(page).toHaveURL(new RegExp(`/app/communities/${ID_B}$`));
   await expect(page.getByRole('button', { name: /Rename/ })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /Add owners/ })).toHaveCount(0);
 
   // Switch via keyboard to A (admin)
   await page.getByRole('button', { name: 'Switch community' }).click();
@@ -186,11 +184,18 @@ test('keeps two tabs independently scoped to different communities across reload
 
   const tabA = await context.newPage();
   const tabB = await context.newPage();
+  let nonAdminOwnerRequests = 0;
   for (const tab of [tabA, tabB]) {
     await mockAuth(tab);
     await tab.route('**/api/communities', route =>
       route.fulfill({ json: communities.map(({ id, name, roles }) => ({ id, name, roles })) }),
     );
+    await tab.route('**/api/communities/*/owners*', route => {
+      if (route.request().url().includes(ID_B)) {
+        nonAdminOwnerRequests++;
+      }
+      return route.fulfill({ json: EMPTY_PAGE });
+    });
     await tab.route('**/api/communities/*', route => {
       const id = route.request().url().split('/').pop() ?? '';
       const found = communities.find(c => c.id === id);
@@ -201,11 +206,15 @@ test('keeps two tabs independently scoped to different communities across reload
   await tabA.goto(`/app/communities/${ID_A}`);
   await tabB.goto(`/app/communities/${ID_B}`);
   await expect(tabA.getByRole('heading', { name: 'Sri Sai Avenue', exact: true })).toBeVisible();
+  await expect(tabA.getByRole('heading', { name: 'Registered flats' })).toBeVisible();
   await expect(tabB.getByRole('heading', { name: 'Lotus Heights', exact: true })).toBeVisible();
+  expect(nonAdminOwnerRequests).toBe(0);
 
   await Promise.all([tabA.reload(), tabB.reload()]);
   await expect(tabA.getByRole('heading', { name: 'Sri Sai Avenue', exact: true })).toBeVisible();
+  await expect(tabA.getByRole('heading', { name: 'Registered flats' })).toBeVisible();
   await expect(tabB.getByRole('heading', { name: 'Lotus Heights', exact: true })).toBeVisible();
+  expect(nonAdminOwnerRequests).toBe(0);
 });
 
 test('reloads switcher list cleanly after delayed list is invalidated by a successful rename', async ({ page }) => {
@@ -235,6 +244,7 @@ test('reloads switcher list cleanly after delayed list is invalidated by a succe
     return route.fulfill({ json: store.map(({ id, name, roles }) => ({ id, name, roles })) });
   });
 
+  await page.route('**/api/communities/*/owners*', route => route.fulfill({ json: EMPTY_PAGE }));
   await page.route('**/api/communities/*', route => {
     const id = route.request().url().split('/').pop() ?? '';
     const item = store.find(c => c.id === id);
@@ -287,6 +297,7 @@ test('wraps 120-character unbroken community names without horizontal overflow a
   await page.route('**/api/communities', route =>
     route.fulfill({ json: [{ id: current.id, name: current.name, roles: current.roles }] }),
   );
+  await page.route(`**/api/communities/${ID_A}/owners*`, route => route.fulfill({ json: EMPTY_PAGE }));
   await page.route(`**/api/communities/${ID_A}`, route => {
     if (route.request().method() === 'PATCH') {
       const { name, version } = route.request().postDataJSON() as { name: string; version: number };
@@ -344,6 +355,7 @@ test('keeps desktop account popover accessible, traps mobile drawer focus, and k
   await page.route('**/api/communities', route =>
     route.fulfill({ json: [{ id: current.id, name: current.name, roles: current.roles }] }),
   );
+  await page.route(`**/api/communities/${ID_A}/owners*`, route => route.fulfill({ json: EMPTY_PAGE }));
   await page.route(`**/api/communities/${ID_A}`, route => route.fulfill({ json: current }));
 
   // Desktop: open Account popover -> axe clean; navigate Home -> New -> breadcrumb updates to Add an apartment

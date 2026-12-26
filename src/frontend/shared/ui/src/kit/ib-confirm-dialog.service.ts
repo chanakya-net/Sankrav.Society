@@ -10,6 +10,7 @@ export interface IbConfirmRequest {
 }
 
 interface ActiveConfirm extends IbConfirmRequest {
+  request: IbConfirmRequest;
   resolve: (confirmed: boolean) => void;
 }
 
@@ -24,7 +25,7 @@ export class IbConfirmService {
       existing.resolve(false);
     }
     return new Promise<boolean>((resolve) => {
-      this.activeSignal.set({ ...request, resolve });
+      this.activeSignal.set({ ...request, request, resolve });
     });
   }
 
@@ -35,5 +36,14 @@ export class IbConfirmService {
     }
     this.activeSignal.set(null);
     current.resolve(confirmed);
+  }
+
+  cancel(request?: IbConfirmRequest): void {
+    const current = this.activeSignal();
+    if (!current || (request && current.request !== request)) {
+      return;
+    }
+    this.activeSignal.set(null);
+    current.resolve(false);
   }
 }

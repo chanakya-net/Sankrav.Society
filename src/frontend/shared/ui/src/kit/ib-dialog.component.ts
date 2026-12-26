@@ -11,6 +11,8 @@ import {
 
 export type IbDialogSize = 'sm' | 'md' | 'lg' | 'xl' | 'wide' | 'full';
 
+let nextDialogInstanceId = 0;
+
 @Component({
   selector: 'ib-dialog',
   standalone: true,
@@ -28,6 +30,7 @@ export type IbDialogSize = 'sm' | 'md' | 'lg' | 'xl' | 'wide' | 'full';
 export class IbDialogComponent {
   private readonly document = inject(DOCUMENT);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly instanceClass = `ib-modal-id-${++nextDialogInstanceId}`;
 
   readonly open = input(false);
   readonly title = input.required<string>();
@@ -36,6 +39,7 @@ export class IbDialogComponent {
   readonly size = input<IbDialogSize>('md');
   readonly closeLabel = input('');
   readonly dismissible = input(true);
+  readonly guardClose = input(false);
   readonly showFooter = input(true);
   readonly busy = input(false);
   readonly flushBody = input(false);
@@ -45,7 +49,9 @@ export class IbDialogComponent {
   readonly closed = output<void>();
 
   readonly overlayBackdropClass = computed(() =>
-    !this.dismissible() || this.busy() ? 'ib-modal-backdrop ib-modal-backdrop--locked' : 'ib-modal-backdrop',
+    !this.dismissible() || this.busy()
+      ? `ib-modal-backdrop ib-modal-backdrop--locked ${this.instanceClass}`
+      : `ib-modal-backdrop ${this.instanceClass}`,
   );
 
   readonly overlayPaneClass = computed(() => {
@@ -90,13 +96,41 @@ export class IbDialogComponent {
       }
     });
 
+    const isTopmostModal = () => {
+      const backdrops = this.document.querySelectorAll('.cdk-overlay-backdrop.ib-modal-backdrop');
+      const topmost = backdrops.item(backdrops.length - 1);
+      return !topmost || topmost.classList.contains(this.instanceClass);
+    };
+
     const onKeydown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && this.open() && (!this.dismissible() || this.busy())) {
+      if (event.key !== 'Escape' || !this.open() || !isTopmostModal()) {
+        return;
+      }
+      if (!this.dismissible() || this.busy()) {
         event.preventDefault();
+        return;
+      }
+      if (this.guardClose()) {
+        event.preventDefault();
+        event.stopPropagation();
+        this.requestClose();
+      }
+    };
+    const onClick = (event: MouseEvent) => {
+      if (!this.open() || !this.guardClose() || !this.dismissible() || this.busy()) {
+        return;
+      }
+      const target = event.target as Element | null;
+      if (target?.classList.contains('cdk-overlay-backdrop') && target.classList.contains(this.instanceClass)) {
+        this.requestClose();
       }
     };
     this.document.addEventListener('keydown', onKeydown, { capture: true });
-    this.destroyRef.onDestroy(() => this.document.removeEventListener('keydown', onKeydown, { capture: true }));
+    this.document.addEventListener('click', onClick);
+    this.destroyRef.onDestroy(() => {
+      this.document.removeEventListener('keydown', onKeydown, { capture: true });
+      this.document.removeEventListener('click', onClick);
+    });
   }
 
   requestClose(): void {

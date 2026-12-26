@@ -6,6 +6,10 @@ public static partial class Errors
 {
     public static class Communities
     {
+        public static Error InvalidOwners(string[] fields) =>
+            Error.Validation("Community.InvalidOwners", "Check owner details.", new() { ["fields"] = fields });
+        public static Error UnitExists(string[] fields) =>
+            Error.Conflict("Community.UnitExists", "Unit already registered.", new() { ["fields"] = fields });
         public static Error Csrf => Error.Forbidden("Community.Csrf", "Refresh the form.");
         public static Error Missing => Error.NotFound("Community.Missing", "Community unavailable.");
         public static Error Denied => Error.Forbidden("Community.Denied", "Administrator access required.");

@@ -41,15 +41,22 @@ function setup() {
   const api = {
     list: vi.fn(),
     getDetail: vi.fn(),
+    listOwners: vi.fn(() => of({ totalCount: 0, filteredCount: 0, items: [], nextCursor: null })),
     create: vi.fn(),
+    addOwners: vi.fn(),
     rename: vi.fn(),
   };
   const stateSignal = signal<Session>('authenticated');
   const epochSignal = signal(0);
+  const concealedSignal = signal(false);
+  const verifiedSignal = signal(0);
   const login = {
     state: stateSignal.asReadonly(),
     sessionEpoch: epochSignal.asReadonly(),
+    sensitiveViewConcealed: concealedSignal.asReadonly(),
+    sessionVerifiedEpoch: verifiedSignal.asReadonly(),
     expireSession: vi.fn(() => Promise.resolve()),
+    revalidating: () => false,
   };
   const router = {
     navigate: vi.fn(() => Promise.resolve(true)),

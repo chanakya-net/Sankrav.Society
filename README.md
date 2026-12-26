@@ -27,9 +27,36 @@ Open [the app](http://localhost:4200) and [the API health probe](http://localhos
 - [Frontend and tests](src/frontend/sankrav-society/README.md) and [shared packages](src/frontend/shared/README.md)
 - [Repository conventions](AGENTS.md), [maintainability rules](.agents/rules/maintainability.md) and [review rules](.agents/rules/review.md)
 
-For optional local PostgreSQL, copy `src/docker/.env.example` to `src/docker/.env`, set a local password,
-then run `docker compose up -d --wait` from `src/docker`. Run `docker compose down` there to stop it and retain the data.
-Database access and migrations are future work.
+## Local Docker stack
+
+Use `src/docker` with a running local Sankrav Identity installation, its development CA in
+`~/.local/share/sankrav/identity`, and the Identity clients and receivers networks.
+Run the first command only once. It refuses to overwrite existing keys.
+
+```sh
+cd src/docker
+./prepare-local.sh
+docker compose build
+docker compose up -d
+```
+
+The **sankrav-society** project serves [Sankrav Society](https://society.sankrav.test/sign-in).
+On the shared local HAProxy router, route only SNI `society.sankrav.test` to the same DNS name on port 443
+over the Identity clients network. Keep the receiver private. Use the Sankrav launcher in Brave
+for local DNS and certificate trust. Check `/health` for dispatch readiness. Login also needs the
+local Identity operator to approve `~/.local/share/sankrav/society/server.json` and activate the
+Society web binding. Before approval, record the web container's Identity clients address
+as `SOCIETY_PUBLIC_IP` and the receiver's Identity receivers address as `SOCIETY_RECEIVER_IP`
+in `src/docker/.env`. Run `docker compose up -d` again to keep those addresses on recreation.
+The [backend guide](src/backend/sankrav-society/README.md) describes the endpoints.
+Renew local TLS certificates before 30 days and coordinate any workload fingerprint changes with Identity.
+Preserve the protection key, database credentials and volumes across rebuilds.
+
+The PostgreSQL entrypoint applies the migrations and restricted grants only on first initialization.
+Apply later migrations separately. Use `docker compose down` to stop services while keeping volumes.
+For the original standalone PostgreSQL setup, stop any old standalone container before switching,
+copy `src/docker/.env.example` to `src/docker/.env`, set a local password and use
+`docker compose -f docker-compose.database.yml up -d --wait` in `src/docker`. It retains the original volume.
 
 ## License
 

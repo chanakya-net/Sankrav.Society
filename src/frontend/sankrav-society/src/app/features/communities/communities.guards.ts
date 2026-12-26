@@ -7,13 +7,14 @@ import { Login } from '../../core/login';
 export interface HasUnsavedWork {
   isSaving(): boolean;
   isDirty(): boolean;
+  hasAmbiguousRetry?(): boolean;
   discardMessageKey(): string;
   clearUnsavedWork?(): void;
 }
 
 export const confirmLeaveCommunityGuard: CanDeactivateFn<HasUnsavedWork> = async component => {
   const login = inject(Login);
-  if (login.state() !== 'authenticated') {
+  if (login.state() !== 'authenticated' || login.isBypassingLeaveGuard()) {
     component.clearUnsavedWork?.();
     return true;
   }
@@ -25,13 +26,22 @@ export const confirmLeaveCommunityGuard: CanDeactivateFn<HasUnsavedWork> = async
   }
   const confirm = inject(IbConfirmService);
   const transloco = inject(TranslocoService);
+  const ambiguous = component.hasAmbiguousRetry?.() === true;
+  const epoch = login.sessionEpoch();
   const confirmed = await confirm.confirm({
     title: transloco.translate('communities.confirm.discardTitle'),
     message: transloco.translate(component.discardMessageKey()),
-    confirmLabel: transloco.translate('communities.confirm.discardConfirm'),
-    cancelLabel: transloco.translate('communities.confirm.keepEditing'),
+    confirmLabel: transloco.translate(
+      ambiguous ? 'communities.confirm.abandonConfirm' : 'communities.confirm.discardConfirm',
+    ),
+    cancelLabel: transloco.translate(
+      ambiguous ? 'communities.confirm.keepAndRetry' : 'communities.confirm.keepEditing',
+    ),
     tone: 'danger',
   });
+  if (login.sessionEpoch() !== epoch) {
+    return false;
+  }
   if (confirmed) {
     component.clearUnsavedWork?.();
   }

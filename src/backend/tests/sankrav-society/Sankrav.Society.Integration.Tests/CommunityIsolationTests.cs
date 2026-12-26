@@ -30,6 +30,31 @@ public sealed class CommunityIsolationTests(DatabaseFixture fixture) : IClassFix
     }
 
     [Fact]
+    public async Task RegisterScopeClearsOnPooledConnectionWithoutDriverReset()
+    {
+        var hash = await SessionAsync();
+        var other = await SessionAsync();
+        await using var db = CreateSut();
+        var store = new CommunityStore(db);
+        var row = new OwnerRow("101", "Rao", "+919876543210");
+        var create = new CreateCommunity(hash, Guid.NewGuid(), Input, [row]);
+        var first = await CommunityHandler.Handle(create, store, Ct);
+        var nextCreate = create with { SessionHash = other, Owners = [row with { OwnerName = "Dev" }] };
+        var second = await CommunityHandler.Handle(nextCreate, store, Ct);
+        var query = new ListCommunityOwners(hash, first.Value.Id);
+        var own = await ListCommunityOwnersHandler.Handle(query, store, Ct);
+        Assert.Equal("Rao", Assert.Single(own.Value.Items).OwnerName);
+        Assert.Empty((await store.ListOwnersPageAsync(25, null, null, Ct)).Items);
+        var denied = await ListCommunityOwnersHandler.Handle(query with { SessionHash = other }, store, Ct);
+        Assert.True(denied.IsError);
+        Assert.Empty((await store.ListOwnersPageAsync(25, null, null, Ct)).Items);
+        var next = new ListCommunityOwners(other, second.Value.Id);
+        var register = await ListCommunityOwnersHandler.Handle(next, store, Ct);
+        Assert.Equal("Dev", Assert.Single(register.Value.Items).OwnerName);
+        Assert.Empty((await store.ListOwnersPageAsync(25, null, null, Ct)).Items);
+    }
+
+    [Fact]
     public async Task RevocationBetweenVerificationAndTransactionStopsEveryOperation()
     {
         var hash = await SessionAsync();

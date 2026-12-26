@@ -28,6 +28,7 @@ import {
 import {
   IbButtonDirective,
   IbConfirmHostComponent,
+  IbConfirmService,
   IbErrorBannerComponent,
   IbThemeToggleComponent,
 } from '@sankrav.society/ui';
@@ -89,6 +90,7 @@ export class CommunitiesShellComponent {
   protected readonly mobileDrawerOpen = signal(false);
 
   private readonly router = inject(Router);
+  private readonly confirm = inject(IbConfirmService);
   private readonly document = inject(DOCUMENT);
   private readonly destroyRef = inject(DestroyRef);
   private readonly injector = inject(Injector);
@@ -144,10 +146,34 @@ export class CommunitiesShellComponent {
     if (!notice) {
       return null;
     }
-    if (notice.kind === 'created' || notice.kind === 'renamed') {
+    if (notice.kind === 'created') {
+      const key =
+        notice.ownersCount === 0
+          ? 'communities.notices.createdNoFlats'
+          : notice.ownersCount === 1
+            ? 'communities.notices.createdOneFlat'
+            : 'communities.notices.createdManyFlats';
       return {
         tone: 'success' as const,
-        key: `communities.notices.${notice.kind}`,
+        key,
+        params: { name: notice.name, count: notice.ownersCount },
+      };
+    }
+    if (notice.kind === 'ownersAdded') {
+      const key =
+        notice.count === 1
+          ? 'communities.notices.ownersAddedOne'
+          : 'communities.notices.ownersAddedMany';
+      return {
+        tone: 'success' as const,
+        key,
+        params: { name: notice.name, count: notice.count },
+      };
+    }
+    if (notice.kind === 'renamed') {
+      return {
+        tone: 'success' as const,
+        key: 'communities.notices.renamed',
         params: { name: notice.name },
       };
     }
@@ -170,6 +196,8 @@ export class CommunitiesShellComponent {
         this.accountMenuOpen.set(false);
         this.focusRouteHeading();
       });
+    const unregister = this.login.registerSessionResetHandler(() => this.confirm.cancel());
+    this.destroyRef.onDestroy(unregister);
   }
 
   protected toggleSidebar(): void {

@@ -7,7 +7,7 @@ namespace Sankrav.Society.Application.Features.Communities;
 
 public sealed record ListCommunities(string SessionHash);
 public sealed record GetCommunity(string SessionHash, Guid Id);
-public sealed record CreateCommunity(string SessionHash, Guid RequestId, Registration Details);
+public sealed record CreateCommunity(string SessionHash, Guid RequestId, Registration Details, OwnerRow[]? Owners = null);
 public sealed record RenameCommunity(string SessionHash, Guid Id, string Name, int Version);
 public sealed record Receipt(Guid Community, byte[] Fingerprint);
 
@@ -16,6 +16,7 @@ public sealed class CreateCommunityValidator : AbstractValidator<CreateCommunity
     public CreateCommunityValidator()
     {
         RuleFor(x => x.RequestId).NotEmpty();
+        RuleFor(x => x.Owners).Custom(OwnerRow.Validate).When(x => x.Owners is { Length: > 0 });
         RuleFor(x => x.Details).NotNull().SetValidator(new RegistrationValidator());
     }
 }
@@ -38,6 +39,11 @@ public interface ICommunityStore
     Task LockMembershipAndRolesAsync(CancellationToken ct);
     Task LockCommunityAsync(CancellationToken ct);
     Task<Receipt?> ReceiptAsync(Guid requestId, CancellationToken ct);
+    Task<Receipt?> OwnerReceiptAsync(Guid requestId, CancellationToken ct);
+    Task<CommunityOwnersPage> ListOwnersPageAsync(int limit, string? after, string? query, CancellationToken ct);
+    Task<string[]> ExistingUnitsAsync(string[] keys, CancellationToken ct);
+    Task InsertOwnerReceiptAsync(Guid requestId, byte[] fingerprint, CancellationToken ct);
+    Task InsertOwnersAsync(OwnerRow[] rows, CancellationToken ct);
     Task SelectAsync(Guid id, CancellationToken ct);
     Task<Community[]> ListAsync(CancellationToken ct);
     Task<Community?> FindAsync(Guid id, CancellationToken ct);
@@ -80,7 +86,8 @@ public static class CommunityHandler
         ArgumentNullException.ThrowIfNull(command);
         ArgumentNullException.ThrowIfNull(store);
         var details = command.Details.Normalize();
-        var fingerprint = details.Fingerprint();
+        var rows = command.Owners?.Select(row => row.Normalize()).ToArray() ?? [];
+        var fingerprint = rows.Length == 0 ? details.Fingerprint() : OwnerRow.Fingerprint(rows, details);
         await using var tx = await store.BeginAsync(ct);
         if (!await store.LockSessionAsync(command.SessionHash, null, ct))
         {
@@ -104,6 +111,11 @@ public static class CommunityHandler
         var id = Guid.NewGuid();
         await store.SelectAsync(id, ct);
         await store.InsertAsync(command.RequestId, id, details, fingerprint, ct);
+        if (rows.Length > 0)
+        {
+            await store.InsertOwnersAsync(rows, ct);
+        }
+
         await store.CommitAsync(ct);
         return new Community(id, details.Name, [Community.Administrator], 1);
     }

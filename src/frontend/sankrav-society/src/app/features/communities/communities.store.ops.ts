@@ -1,24 +1,40 @@
-import type { CommunityDetail, CommunitySummary } from '@sankrav.society/api';
+import type { CommunityDetail, CommunitySummary, CreateCommunityRequest } from '@sankrav.society/api';
 import type { Router } from '@angular/router';
-import { EMPTY, catchError, switchMap, tap, type Observable } from 'rxjs';
+import { EMPTY, catchError, switchMap, takeUntil, tap, type Observable } from 'rxjs';
 import type { CommunitiesApi } from '../../core/communities-api';
 import type { Login } from '../../core/login';
 import {
   extractHttpStatus,
+  isAmbiguousTransportError,
   isAntiforgeryError,
+  isCsrfTokenFetchError,
   mapCreateErrorKey,
   mapCreateServerFieldErrors,
-  mapRenameErrorKey,
+  mapOwnerServerFieldErrors,
   normalizeCommunityId,
   upsertCommunitySummary,
 } from './communities.errors';
 import {
+  CLEARED_ADD_OWNERS_STATE,
+  CLEARED_RENAME_STATE,
+  clearedOwnersListState,
   fingerprintCreate,
+  invalidateInFlightList,
   toCommunitySummary,
   type CommunitiesState,
+  type CreateCommunityFields,
   type CreateCommunitySubmission,
-  type RenameCommunityPayload,
+  type LoadOwnersRequest,
 } from './communities.store.model';
+
+export interface DeniedRefreshRequest {
+  readonly rawId: string;
+  readonly normalizedTarget: string;
+  readonly epoch: number;
+  readonly suspendedGen: number;
+  readonly source: 'owners' | 'addOwners' | 'rename';
+  readonly onRevoked?: () => void;
+}
 
 export interface CommunitiesStoreRuntime {
   readonly getState: () => CommunitiesState;
@@ -26,19 +42,17 @@ export interface CommunitiesStoreRuntime {
   readonly api: CommunitiesApi;
   readonly login: Login;
   readonly router: Router;
+  readonly reset$: Observable<void>;
+  readonly leaveHome$: Observable<void>;
   readonly reset: () => void;
   readonly handleExpired: () => void;
   readonly handleLostMembership: (epoch: number) => void;
+  readonly reloadOwners: (request: LoadOwnersRequest) => void;
+  readonly triggerDeniedRefresh: (request: DeniedRefreshRequest | null) => void;
+  readonly cancelOwners: () => void;
+  readonly cancelAddOwners: () => void;
+  readonly cancelRename: () => void;
   readonly markSkipNextListRefresh: () => void;
-}
-
-function invalidateInFlightList(
-  current: CommunitiesState,
-): Pick<CommunitiesState, 'listGeneration' | 'listStatus'> {
-  return {
-    listGeneration: current.listGeneration + 1,
-    listStatus: current.listStatus === 'loading' ? 'idle' : current.listStatus,
-  };
 }
 
 export function applyLostMembership(ctx: CommunitiesStoreRuntime, epoch: number, reloadList: () => void): void {
@@ -46,6 +60,10 @@ export function applyLostMembership(ctx: CommunitiesStoreRuntime, epoch: number,
   if (current.sessionEpoch !== epoch) {
     return;
   }
+  ctx.triggerDeniedRefresh(null);
+  ctx.cancelOwners();
+  ctx.cancelAddOwners();
+  ctx.cancelRename();
   ctx.patch({
     activeId: null,
     activeDetail: null,
@@ -53,10 +71,11 @@ export function applyLostMembership(ctx: CommunitiesStoreRuntime, epoch: number,
     detailStatus: 'idle',
     detailError: null,
     detailGeneration: current.detailGeneration + 1,
-    renameStatus: 'idle',
-    renameError: null,
-    renameConflict: null,
-    renameTargetId: null,
+    accessGeneration: current.accessGeneration + 1,
+    accessSuspendedForId: null,
+    ...clearedOwnersListState(current),
+    ...CLEARED_ADD_OWNERS_STATE,
+    ...CLEARED_RENAME_STATE,
     notice: { kind: 'accessChanged' },
   });
   ctx.markSkipNextListRefresh();
@@ -99,11 +118,14 @@ export function runLoadDetail(
   const state = ctx.getState();
   const epoch = state.sessionEpoch;
   const generation = state.detailGeneration + 1;
-  const clearedRename = {
-    renameStatus: 'idle' as const,
-    renameError: null,
-    renameConflict: null,
-    renameTargetId: null,
+  ctx.triggerDeniedRefresh(null);
+  ctx.cancelOwners();
+  const clearedWrites = {
+    accessGeneration: state.accessGeneration + 1,
+    accessSuspendedForId: null,
+    ...clearedOwnersListState(state),
+    ...CLEARED_ADD_OWNERS_STATE,
+    ...CLEARED_RENAME_STATE,
   };
   if (!rawId) {
     ctx.patch({
@@ -112,7 +134,7 @@ export function runLoadDetail(
       detailStatus: 'idle',
       detailError: null,
       detailGeneration: generation,
-      ...clearedRename,
+      ...clearedWrites,
     });
     return EMPTY;
   }
@@ -124,7 +146,7 @@ export function runLoadDetail(
     detailStatus: 'loading',
     detailError: null,
     detailGeneration: generation,
-    ...clearedRename,
+    ...clearedWrites,
   });
   return ctx.api.getDetail(rawId).pipe(
     tap(detail => applyDetailResult(ctx, detail, normalizedId, epoch, generation)),
@@ -167,9 +189,14 @@ function applyDetailResult(
     activeDetail: detail,
     detailStatus: 'loaded',
     detailError: null,
+    accessGeneration: current.accessGeneration + 1,
+    accessSuspendedForId: null,
     items,
     ...listUpdate,
   });
+  if (detail.roles.includes('Administrator') && detail.canRename) {
+    ctx.reloadOwners({ communityId: detail.id });
+  }
 }
 
 function handleDetailError(
@@ -204,6 +231,7 @@ export function runReconcileAfterCreate(
   ctx: CommunitiesStoreRuntime,
   createdId: string,
   createdName: string,
+  ownersCount: number,
   epoch: number,
   onCreated?: () => void,
 ): Observable<readonly CommunitySummary[]> {
@@ -213,6 +241,7 @@ export function runReconcileAfterCreate(
     createStatus: 'reconciling',
     createError: null,
     createFieldErrors: {},
+    createOwnerErrors: [],
   });
   return ctx.api.list().pipe(
     tap(items => {
@@ -230,7 +259,8 @@ export function runReconcileAfterCreate(
         createStatus: 'idle',
         createError: null,
         createFieldErrors: {},
-        notice: { kind: 'created', name: createdName },
+        createOwnerErrors: [],
+        notice: { kind: 'created', name: createdName, ownersCount },
       });
       onCreated?.();
       void ctx.router.navigate(['/app/communities', createdId]);
@@ -249,6 +279,22 @@ export function runReconcileAfterCreate(
   );
 }
 
+function buildCreateRequest(fields: CreateCommunityFields, requestId: string): CreateCommunityRequest {
+  const base: CreateCommunityRequest = {
+    name: fields.name,
+    address: fields.address,
+    stateCode: fields.stateCode,
+    pinCode: fields.pinCode,
+    contactPhone: fields.contactPhone,
+    contactEmail: fields.contactEmail,
+    requestId,
+  };
+  if (fields.owners && fields.owners.length > 0) {
+    return { ...base, owners: fields.owners };
+  }
+  return base;
+}
+
 export function runCreateCommunity(
   ctx: CommunitiesStoreRuntime,
   submission: CreateCommunitySubmission,
@@ -256,6 +302,7 @@ export function runCreateCommunity(
   const { fields, onCreated } = submission;
   const state = ctx.getState();
   const epoch = state.sessionEpoch;
+  const ownersCount = fields.owners?.length ?? 0;
   const payloadFingerprint = fingerprintCreate(fields);
   const existing = state.pendingCreate;
   if (existing && existing.createdCommunityId && existing.payloadFingerprint === payloadFingerprint) {
@@ -263,25 +310,33 @@ export function runCreateCommunity(
       ctx,
       existing.createdCommunityId,
       existing.createdCommunityName ?? fields.name,
+      existing.ownersCount,
       epoch,
-      onCreated,
+      onCreated ?? existing.onCreated,
     );
   }
   const reuseId =
-    existing && existing.createdCommunityId === null && existing.payloadFingerprint === payloadFingerprint;
+    existing !== null && existing.createdCommunityId === null && existing.payloadFingerprint === payloadFingerprint;
   const requestId = reuseId ? existing.requestId : crypto.randomUUID();
+  const wasAmbiguous = reuseId && existing.ambiguous;
   ctx.patch({
     createStatus: 'submitting',
     createError: null,
     createFieldErrors: {},
+    createOwnerErrors: [],
     pendingCreate: {
       requestId,
       payloadFingerprint,
+      payload: fields,
       createdCommunityId: null,
       createdCommunityName: null,
+      ownersCount,
+      ambiguous: wasAmbiguous,
+      onCreated,
     },
   });
-  return ctx.api.create({ ...fields, requestId }).pipe(
+  return ctx.api.create(buildCreateRequest(fields, requestId)).pipe(
+    takeUntil(ctx.reset$),
     switchMap(created => {
       const current = ctx.getState();
       if (current.sessionEpoch !== epoch) {
@@ -294,80 +349,61 @@ export function runCreateCommunity(
         pendingCreate: {
           requestId,
           payloadFingerprint,
+          payload: fields,
           createdCommunityId: created.id,
           createdCommunityName: created.name,
+          ownersCount,
+          ambiguous: false,
+          onCreated,
         },
       });
-      return runReconcileAfterCreate(ctx, created.id, created.name, epoch, onCreated);
+      return runReconcileAfterCreate(ctx, created.id, created.name, ownersCount, epoch, onCreated);
     }),
-    catchError(error => handleCreateError(ctx, error, epoch)),
+    catchError(error => handleCreateError(ctx, error, epoch, submission.onError)),
   );
 }
 
-function handleCreateError(ctx: CommunitiesStoreRuntime, error: unknown, epoch: number): Observable<never> {
-  const current = ctx.getState();
-  if (current.sessionEpoch !== epoch) {
-    return EMPTY;
-  }
-  const status = extractHttpStatus(error);
-  if (status === 401) {
-    ctx.handleExpired();
-    return EMPTY;
-  }
-  const clearAttempt = status === 400 || status === 409;
+function applyCreateCsrfFetchError(
+  ctx: CommunitiesStoreRuntime,
+  current: CommunitiesState,
+  onError?: CreateCommunitySubmission['onError'],
+): Observable<never> {
+  const prior = current.pendingCreate;
   ctx.patch({
     createStatus: 'error',
-    createError: mapCreateErrorKey(error),
-    createFieldErrors: status === 400 ? mapCreateServerFieldErrors(error) : {},
-    pendingCreate: clearAttempt ? null : current.pendingCreate,
+    createError:
+      prior?.ambiguous === true
+        ? 'communities.errors.antiforgeryAmbiguous'
+        : 'communities.errors.antiforgery',
+    createFieldErrors: {},
+    createOwnerErrors: [],
+    pendingCreate: prior,
   });
+  onError?.({ hasStep1FieldErrors: false, ownerErrors: [] });
   return EMPTY;
 }
 
-export function runRenameCommunity(
-  ctx: CommunitiesStoreRuntime,
-  payload: RenameCommunityPayload,
-): Observable<unknown> {
-  const epoch = ctx.getState().sessionEpoch;
-  const { communityId, name, version, onComplete } = payload;
-  const normalizedTarget = normalizeCommunityId(communityId);
-  ctx.patch({
-    renameStatus: 'submitting',
-    renameError: null,
-    renameConflict: null,
-    renameTargetId: normalizedTarget,
-  });
-  return ctx.api.rename(communityId, { name, version }).pipe(
-    tap(updated => {
-      const current = ctx.getState();
-      if (current.sessionEpoch !== epoch) {
-        return;
-      }
-      const items = upsertCommunitySummary(current.items, toCommunitySummary(updated));
-      const activeDetail = current.activeId === normalizedTarget ? updated : current.activeDetail;
-      ctx.patch({
-        items,
-        ...invalidateInFlightList(current),
-        activeDetail,
-        renameStatus: 'idle',
-        renameError: null,
-        renameConflict: null,
-        renameTargetId: null,
-        notice: { kind: 'renamed', name: updated.name },
-      });
-      onComplete?.();
-    }),
-    catchError(error => handleRenameError(ctx, error, payload, epoch)),
-  );
+function nextPendingCreate(
+  pending: CommunitiesState['pendingCreate'],
+  error: unknown,
+  status: number,
+): CommunitiesState['pendingCreate'] {
+  if (!pending) {
+    return null;
+  }
+  const csrfError = status === 403 && isAntiforgeryError(error);
+  const ambiguous = isAmbiguousTransportError(error) || (csrfError && pending.ambiguous);
+  return ambiguous || csrfError ? { ...pending, ambiguous } : null;
 }
 
-function handleRenameError(
+function handleCreateError(
   ctx: CommunitiesStoreRuntime,
   error: unknown,
-  payload: RenameCommunityPayload,
   epoch: number,
-): Observable<unknown> {
-  if (ctx.getState().sessionEpoch !== epoch) {
+  onError?: CreateCommunitySubmission['onError'],
+): Observable<never> {
+  const current = ctx.getState();
+  if (current.sessionEpoch !== epoch) {
     return EMPTY;
   }
   const status = extractHttpStatus(error);
@@ -375,119 +411,24 @@ function handleRenameError(
     ctx.handleExpired();
     return EMPTY;
   }
-  if (status === 404) {
-    ctx.handleLostMembership(epoch);
-    return EMPTY;
+  if (isCsrfTokenFetchError(error)) {
+    return applyCreateCsrfFetchError(ctx, current, onError);
   }
-  if (status === 409) {
-    return refreshAfterRenameIssue(ctx, payload, 'conflict', epoch);
-  }
-  if (status === 403 && !isAntiforgeryError(error)) {
-    return refreshAfterRenameIssue(ctx, payload, 'forbidden', epoch);
-  }
+  const nextPending = nextPendingCreate(current.pendingCreate, error, status);
+  const csrfAmbiguous =
+    status === 403 && isAntiforgeryError(error) && nextPending?.ambiguous === true;
+  const createFieldErrors = status === 400 ? mapCreateServerFieldErrors(error) : {};
+  const createOwnerErrors = status === 400 || status === 409 ? mapOwnerServerFieldErrors(error) : [];
   ctx.patch({
-    renameStatus: 'error',
-    renameError: mapRenameErrorKey(error),
-    renameTargetId: null,
+    createStatus: 'error',
+    createError: csrfAmbiguous ? 'communities.errors.antiforgeryAmbiguous' : mapCreateErrorKey(error),
+    createFieldErrors,
+    createOwnerErrors,
+    pendingCreate: nextPending,
   });
-  return EMPTY;
-}
-
-function refreshAfterRenameIssue(
-  ctx: CommunitiesStoreRuntime,
-  payload: RenameCommunityPayload,
-  reason: 'conflict' | 'forbidden',
-  epoch: number,
-): Observable<unknown> {
-  return ctx.api.getDetail(payload.communityId).pipe(
-    tap(latest => applyRenameRefresh(ctx, latest, payload, reason, epoch)),
-    catchError(refreshError => handleRenameRefreshError(ctx, refreshError, reason, epoch)),
-  );
-}
-
-function applyRenameRefresh(
-  ctx: CommunitiesStoreRuntime,
-  latest: CommunityDetail,
-  payload: RenameCommunityPayload,
-  reason: 'conflict' | 'forbidden',
-  epoch: number,
-): void {
-  const current = ctx.getState();
-  if (current.sessionEpoch !== epoch) {
-    return;
-  }
-  const normalizedTarget = normalizeCommunityId(payload.communityId);
-  const items = upsertCommunitySummary(current.items, toCommunitySummary(latest));
-  const activeDetail = current.activeId === normalizedTarget ? latest : current.activeDetail;
-  const listUpdate = invalidateInFlightList(current);
-  if (!latest.canRename) {
-    ctx.patch({
-      items,
-      ...listUpdate,
-      activeDetail,
-      renameStatus: 'idle',
-      renameError: null,
-      renameConflict: null,
-      renameTargetId: null,
-      notice: { kind: 'permissionsChanged' },
-    });
-    payload.onComplete?.();
-    return;
-  }
-  if (reason === 'conflict') {
-    ctx.patch({
-      items,
-      ...listUpdate,
-      activeDetail,
-      renameStatus: 'conflict',
-      renameError: null,
-      renameConflict: {
-        communityId: payload.communityId,
-        latestName: latest.name,
-        latestVersion: latest.version,
-        attemptedName: payload.name,
-      },
-      renameTargetId: null,
-    });
-    return;
-  }
-  ctx.patch({
-    items,
-    ...listUpdate,
-    activeDetail,
-    renameStatus: 'error',
-    renameError: 'communities.errors.renameFailed',
-    renameConflict: null,
-    renameTargetId: null,
-  });
-}
-
-function handleRenameRefreshError(
-  ctx: CommunitiesStoreRuntime,
-  refreshError: unknown,
-  reason: 'conflict' | 'forbidden',
-  epoch: number,
-): Observable<never> {
-  if (ctx.getState().sessionEpoch !== epoch) {
-    return EMPTY;
-  }
-  const refreshStatus = extractHttpStatus(refreshError);
-  if (refreshStatus === 401) {
-    ctx.handleExpired();
-    return EMPTY;
-  }
-  if (refreshStatus === 404 || refreshStatus === 403) {
-    ctx.handleLostMembership(epoch);
-    return EMPTY;
-  }
-  ctx.patch({
-    renameStatus: 'error',
-    renameError:
-      reason === 'conflict'
-        ? 'communities.errors.renameConflictReloadFailed'
-        : 'communities.errors.renameFailed',
-    renameConflict: null,
-    renameTargetId: null,
+  onError?.({
+    hasStep1FieldErrors: Object.keys(createFieldErrors).length > 0,
+    ownerErrors: createOwnerErrors,
   });
   return EMPTY;
 }

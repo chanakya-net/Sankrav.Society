@@ -32,14 +32,23 @@ import { CommunitiesStore } from '../communities.store';
 export class CommunitiesEntryComponent implements OnInit {
   protected readonly store = inject(CommunitiesStore);
   private readonly router = inject(Router);
-  private redirected = false;
+  private requestedEpoch: number | null = null;
+  private redirectedEpoch: number | null = null;
 
   constructor() {
     effect(() => {
-      if (this.redirected || this.store.listStatus() !== 'loaded') {
+      const epoch = this.store.sessionEpoch();
+      const status = this.store.listStatus();
+      if (status === 'idle' && this.requestedEpoch !== epoch) {
+        this.requestedEpoch = epoch;
+        this.redirectedEpoch = null;
+        this.store.loadList();
         return;
       }
-      this.redirected = true;
+      if (this.redirectedEpoch === epoch || status !== 'loaded') {
+        return;
+      }
+      this.redirectedEpoch = epoch;
       const items = this.store.items();
       if (items.length === 0) {
         void this.router.navigate(['/app/communities/new'], { replaceUrl: true });
@@ -55,10 +64,12 @@ export class CommunitiesEntryComponent implements OnInit {
   }
 
   ngOnInit(): void {
+    this.requestedEpoch = this.store.sessionEpoch();
     this.store.loadList();
   }
 
   protected retry(): void {
+    this.requestedEpoch = this.store.sessionEpoch();
     this.store.loadList();
   }
 }

@@ -1,14 +1,19 @@
 using ErrorOr;
 using FluentValidation;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.ModelBinding.Validation;
+using Sankrav.Society.Application.Common.Errors;
 using Sankrav.Society.Application.Features.Communities;
 using Sankrav.Society.Domain;
 using Wolverine;
 
 namespace Sankrav.Society.Api.Communities;
 
+// Let FluentValidation report indexed owner fields, including missing values, without MVC echoing contacts.
 public sealed record RegisterRequest(
-    Guid RequestId, string Name, string Address, string StateCode, string PinCode, string ContactPhone, string ContactEmail);
+    Guid RequestId, string Name, string Address, string StateCode, string PinCode, string ContactPhone, string ContactEmail,
+    [ValidateNever] OwnerRow[]? Owners = null);
+public sealed record AddOwnersRequest(Guid RequestId, [ValidateNever] OwnerRow[] Owners);
 public sealed record RenameRequest(string Name, int Version);
 
 [ApiController]
@@ -25,7 +30,11 @@ public sealed class CommunitiesController(IMessageBus bus, CommunityAccess acces
     public Task<IActionResult> Get(Guid id, CancellationToken ct) =>
         DispatchAsync<Community>(new GetCommunity(access.SessionHash, id), ct);
 
+    // 100 rows at up to six JSON bytes per UTF-16 code unit, plus registration and field names.
+    private const int BatchLimit = 384 * 1024;
+
     [HttpPost]
+    [RequestSizeLimit(BatchLimit)]
     public Task<IActionResult> Create(RegisterRequest request, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(request);
@@ -36,7 +45,25 @@ public sealed class CommunitiesController(IMessageBus bus, CommunityAccess acces
             request.PinCode,
             request.ContactPhone,
             request.ContactEmail);
-        return DispatchAsync<Community>(new CreateCommunity(access.SessionHash, request.RequestId, details), ct);
+        return DispatchAsync<Community>(new CreateCommunity(access.SessionHash, request.RequestId, details, request.Owners), ct);
+    }
+
+    [HttpGet("{id:guid}/owners")]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    public Task<IActionResult> ListOwners(
+        Guid id,
+        [FromQuery] int limit = ListCommunityOwnersHandler.DefaultLimit,
+        [FromQuery] string? after = null,
+        [FromQuery] string? q = null,
+        CancellationToken ct = default) =>
+        DispatchAsync<CommunityOwnersPage>(new ListCommunityOwners(access.SessionHash, id, limit, after, q), ct);
+
+    [HttpPost("{id:guid}/owners")]
+    [RequestSizeLimit(BatchLimit)]
+    public Task<IActionResult> AddOwnersToCommunity(Guid id, AddOwnersRequest request, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        return DispatchAsync<Community>(new AddOwners(access.SessionHash, id, request.RequestId, request.Owners), ct);
     }
 
     [HttpPatch("{id:guid}")]
@@ -56,7 +83,7 @@ public sealed class CommunitiesController(IMessageBus bus, CommunityAccess acces
                 return CommunityAccess.Failure(result.FirstError);
             }
 
-            if (result.Value is Community detail && HttpMethods.IsPost(Request.Method))
+            if (result.Value is Community detail && message is CreateCommunity)
             {
                 return CreatedAtAction(nameof(Get), new { id = detail.Id }, detail);
             }
@@ -68,8 +95,15 @@ public sealed class CommunitiesController(IMessageBus bus, CommunityAccess acces
 
             return Ok(result.Value);
         }
-        catch (ValidationException)
+        catch (ValidationException ex)
         {
+            var fields = ex.Errors.Select(error => error.PropertyName)
+                .Where(field => field.StartsWith("owners", StringComparison.Ordinal)).Distinct().ToArray();
+            if (fields.Length > 0)
+            {
+                return CommunityAccess.Failure(Errors.Communities.InvalidOwners(fields));
+            }
+
             return BadRequest();
         }
     }

@@ -27,13 +27,20 @@ public sealed class DatabaseFixture : IAsyncLifetime
         await migration.ExecuteNonQueryAsync();
         migration.CommandText = await File.ReadAllTextAsync("002_communities.sql");
         await migration.ExecuteNonQueryAsync();
+        migration.CommandText = await File.ReadAllTextAsync("003_owners.sql");
+        await migration.ExecuteNonQueryAsync();
+        migration.CommandText = await File.ReadAllTextAsync("004_owners_rls_plan.sql");
+        await migration.ExecuteNonQueryAsync();
+        migration.CommandText = await File.ReadAllTextAsync("005_owners_unit_key_collation.sql");
+        await migration.ExecuteNonQueryAsync();
         migration.CommandText = """
             CREATE ROLE society_runtime LOGIN PASSWORD 'fixture';
             GRANT USAGE ON SCHEMA society_login TO society_runtime;
             GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA society_login TO society_runtime;
             """;
         await migration.ExecuteNonQueryAsync();
-        migration.CommandText = (await File.ReadAllTextAsync("002_communities_grants.sql"))
+        migration.CommandText = (await File.ReadAllTextAsync("002_communities_grants.sql")
+            + await File.ReadAllTextAsync("003_owners_grants.sql"))
             .Replace(":\"runtime\"", "society_runtime", StringComparison.Ordinal);
         await migration.ExecuteNonQueryAsync();
     }

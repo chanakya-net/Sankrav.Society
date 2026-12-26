@@ -24,8 +24,24 @@ route-scoped NgRx SignalStore (`CommunitiesStore`) driven by `rxMethod` and RxJS
 - `/app/communities/:id` clears previous detail/permissions before switching, cancels in-flight
   reads, normalizes UUID comparisons, and revalidates access on parameter changes and reload.
 - Each browser tab selects its own community via the URL with no account-wide default.
-- Registration contact details remain strictly in-memory for the active form and are cleared on
-  success, cancel, or sign-out.
+- Registration contact details and owner batch rows remain strictly in-memory for the active flow and
+  are cleared on success, cancel, discard, or sign-out.
+- Apartment creation (`/app/communities/new`) runs as a two-step wizard (Step 1: apartment details with
+  Next and Finish; Step 2: reusable owner batch editor up to 100 flats per save). Finishing with no owners
+  confirms via dialog before saving community-only (`owners` omitted); going Back preserves entered rows
+  and shows Next alone so partial or completed rows are never silently discarded.
+- `POST /api/communities` submits apartment details and any normalized owner batch in one request using a
+  payload fingerprint that includes normalized rows. Ambiguous transport failures preserve the pending
+  request ID and require explicit retry of the same submission or starting fresh.
+- Administrator later-entry **Add owners** (`POST /api/communities/{id}/owners`) loads lazily (`@defer`)
+  from `/app/communities/:id`, reuses the owner batch editor, stays strictly scoped to the selected
+  community (ignoring late results after switching), maps indexed `400 Community.InvalidOwners` and
+  `409 Community.UnitExists` field errors back to stable row IDs, and recovers from permission changes.
+- Administrator community home reads paged `GET /api/communities/{id}/owners` (`limit`, `after`
+  cursor, optional debounced `q` search) returning `{ totalCount, filteredCount, items, nextCursor }`
+  (never requested for non-administrators, never stored in browser storage, immediately wiped and
+  suspended on non-CSRF 403, cancelled on leaving Home, and cleared on switch, permission change,
+  or cross-tab sign-out/account replacement via `BroadcastChannel` + `sessionTag` + `X-Session-Tag`).
 - Administrator rename loads lazily on demand (`@defer`), binds writes to the originating
   community ID and version, and recovers from 409 conflicts and permission changes.
 

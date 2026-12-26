@@ -1,0 +1,67 @@
+{
+	admin off
+	auto_https off
+	log default {
+		output discard
+	}
+}
+
+(api) {
+	reverse_proxy https://society-api:8443 {
+		header_up Host {host}
+		transport http {
+			tls_server_name society-api.sankrav.test
+			tls_trust_pool file /ca.pem
+		}
+	}
+}
+
+(public) {
+	@batch_post {
+		method POST
+		path /api/communities /api/communities/ /api/communities/*/owners /api/communities/*/owners/
+	}
+	handle @batch_post {
+		request_body {
+			max_size 393216
+		}
+		import api
+	}
+	@backend path /health /api/auth/* /api/communities /api/communities/* /auth/identity/*
+	handle @backend {
+		request_body {
+			max_size 16384
+		}
+		import api
+	}
+	@reserved path /api /api/* /internal /internal/* /auth /auth/*
+	handle @reserved {
+		respond 404
+	}
+	handle {
+		encode zstd gzip
+		root * /srv
+		@hashed_assets path_regexp ^/(main|chunk|styles|polyfills)-[A-Za-z0-9_-]+\.(js|css)$
+		@unhashed not path_regexp ^/(main|chunk|styles|polyfills)-[A-Za-z0-9_-]+\.(js|css)$
+		header @unhashed Cache-Control "no-cache"
+		header @hashed_assets Cache-Control "public, max-age=31536000, immutable"
+		try_files {path} /index.html
+		file_server
+	}
+}
+
+(private) {
+	@events path /internal/identity/events /internal/identity/backchannel-logout
+	handle @events {
+		request_body {
+			max_size 65536
+		}
+		import api
+	}
+	respond 404
+}
+
+https://{$SITE} {
+	tls /cert/{$SITE}.pem /cert/{$SITE}.key
+	import {$MODE}
+}
