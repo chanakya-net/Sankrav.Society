@@ -44,7 +44,15 @@ async function setup(status = 401) {
     harness.routeNativeElement?.querySelector<HTMLButtonElement>(selector)?.click();
     await harness.fixture.whenStable();
   };
-  return { login, router, get, post, session, communities, harness, failure, click };
+  const waitForSignInReady = async () => {
+    await vi.waitFor(() => {
+      harness.detectChanges();
+      const button = harness.routeNativeElement?.querySelector<HTMLButtonElement>('button.ib-btn--primary');
+      expect(button).not.toBeNull();
+      expect(button?.disabled).toBe(false);
+    });
+  };
+  return { login, router, get, post, session, communities, harness, failure, click, waitForSignInReady };
 }
 
 describe('Society login', () => {
@@ -64,8 +72,9 @@ describe('Society login', () => {
   });
 
   it('sends only a digest to start and clears the proof on a network failure', async () => {
-    const { harness, post, failure, login, click } = await setup();
+    const { harness, post, failure, login, click, waitForSignInReady } = await setup();
     await harness.navigateByUrl('/app');
+    await waitForSignInReady();
     post.mockReturnValue(failure(503));
     await click();
     await vi.waitFor(() => expect(login.state()).toBe('unavailable'));
@@ -177,9 +186,10 @@ it('rejects an unsafe redirect and clears the pending proof', async () => {
 });
 
 it('locks the button until navigation leaves the tab', async () => {
-  const { login, click, harness } = await setup();
+  const { login, click, harness, waitForSignInReady } = await setup();
   const start = vi.spyOn(login, 'start').mockResolvedValue(true);
   await harness.navigateByUrl('/sign-in');
+  await waitForSignInReady();
   await click();
   await click();
   expect(start).toHaveBeenCalledOnce();
