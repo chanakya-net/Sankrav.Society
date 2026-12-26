@@ -73,3 +73,33 @@ and the API before the web build. The older login build can run with the additiv
 Run `./generate-release.sh` before the Release checks above to exercise the compiled EF model.
 The coverage command also covers community code. Use disposable PostgreSQL and synthetic
 Identity for local tests. Never seed development accounts in a deployed database.
+
+### Apartment owner register
+
+After migration 002 and before deploying the wizard, apply the following files once as migration owner.
+
+```sh
+psql -v ON_ERROR_STOP=1 -f migrations/003_owners.sql
+psql -v ON_ERROR_STOP=1 -v runtime=society_runtime -f migrations/003_owners_grants.sql
+psql -v ON_ERROR_STOP=1 -f migrations/004_owners_rls_plan.sql
+psql -v ON_ERROR_STOP=1 -f migrations/005_owners_unit_key_collation.sql
+```
+
+Allow up to 384 KiB (393,216 bytes) for POST to the community collection and its /{id}/owners route.
+Scrub query strings on `/api/communities/*/owners` at ingress, reverse proxies and APMs so search
+fragments (`q`) and unit cursors (`after`) are never written to access logs.
+
+Administrators can call `GET /api/communities/{id}/owners` with a valid session cookie and
+optional `limit` (default 25, max 100), `after` (unit-key cursor), and `q` (search up to 120 chars).
+The response returns `{ totalCount, filteredCount, items, nextCursor }` with `Cache-Control: no-store`.
+Community writes and `POST /api/auth/logout` (whenever a `__Host-Society` session cookie is present)
+require `X-Session-Tag` matching `/api/auth/session` alongside `X-CSRF`, and community GET routes
+reject any supplied mismatched `X-Session-Tag` with `401 Unauthorized`, so stale tabs cannot read
+data, submit drafts, or revoke a replacement account after another tab signs out or switches accounts.
+A logout request with a missing or mismatched tag returns `401 Unauthorized` without revoking the
+active session or deleting its cookie. During rollout, browsers holding a pre-upgrade bundle send
+only `X-CSRF` on logout and receive `401` while their session stays intact; include an
+old-client/new-server rollout check and instruct users to refresh to load the updated bundle before
+retrying sign-out. Apply `migrations/004_owners_rls_plan.sql` and
+`migrations/005_owners_unit_key_collation.sql` on databases that already ran 003 to upgrade RLS
+policies and pin `unit_key` to `COLLATE "C"` in place without recreating tables.

@@ -1,16 +1,20 @@
-import { computed, inject } from '@angular/core';
+import { DestroyRef, computed, inject } from '@angular/core';
 import { toObservable } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
 import { getState, patchState, signalStore, withComputed, withHooks, withMethods, withState } from '@ngrx/signals';
 import { rxMethod } from '@ngrx/signals/rxjs-interop';
-import { EMPTY, exhaustMap, filter, pipe, switchMap, tap } from 'rxjs';
+import { EMPTY, Subject, exhaustMap, filter, merge, pipe, switchMap, takeUntil, tap } from 'rxjs';
 import { CommunitiesApi } from '../../core/communities-api';
 import { Login } from '../../core/login';
 import { findDuplicateNameKeys, normalizeNameKey, shortCommunityRef } from './communities.errors';
 import {
+  CLEARED_ADD_OWNERS_STATE,
+  CLEARED_RENAME_STATE,
   INITIAL_COMMUNITIES_STATE,
+  type AddOwnersPayload,
   type CommunitiesState,
   type CreateCommunitySubmission,
+  type LoadOwnersRequest,
   type RenameCommunityPayload,
 } from './communities.store.model';
 import {
@@ -18,9 +22,68 @@ import {
   runCreateCommunity,
   runLoadDetail,
   runLoadList,
-  runRenameCommunity,
   type CommunitiesStoreRuntime,
+  type DeniedRefreshRequest,
 } from './communities.store.ops';
+import { runAddOwners, runDeniedDetailRefresh, runLoadOwners } from './communities.store.owners.ops';
+import { runRenameCommunity } from './communities.store.rename.ops';
+
+const CLEARED_CREATE_STATE: Pick<
+  CommunitiesState,
+  'createStatus' | 'createError' | 'createFieldErrors' | 'createOwnerErrors' | 'pendingCreate'
+> = {
+  createStatus: 'idle',
+  createError: null,
+  createFieldErrors: {},
+  createOwnerErrors: [],
+  pendingCreate: null,
+};
+
+function createStoreSubjects() {
+  return {
+    reset: new Subject<void>(),
+    leaveHome: new Subject<void>(),
+    ownersCancel: new Subject<void>(),
+    addOwnersCancel: new Subject<void>(),
+    renameCancel: new Subject<void>(),
+  };
+}
+
+function createDeferredExpiryHandler(
+  login: Login,
+  reset: () => void,
+  destroyRef: DestroyRef,
+): () => void {
+  let destroyed = false;
+  destroyRef.onDestroy(() => {
+    destroyed = true;
+  });
+  const expireNow = () => {
+    if (destroyed) {
+      return;
+    }
+    reset();
+    void login.expireSession();
+  };
+  const settleDeferred = (epoch: number) => {
+    if (destroyed || login.sessionEpoch() !== epoch || login.state() !== 'authenticated') {
+      return;
+    }
+    if (login.revalidating()) {
+      void login.revalidate().then(() => settleDeferred(epoch));
+      return;
+    }
+    expireNow();
+  };
+  return () => {
+    if (!login.revalidating()) {
+      expireNow();
+      return;
+    }
+    const epoch = login.sessionEpoch();
+    void login.revalidate().then(() => settleDeferred(epoch));
+  };
+}
 
 export const CommunitiesStore = signalStore(
   withState<CommunitiesState>(INITIAL_COMMUNITIES_STATE),
@@ -30,15 +93,36 @@ export const CommunitiesStore = signalStore(
       duplicateNames,
       count: computed(() => store.items().length),
       isEmpty: computed(() => store.hasLoadedList() && store.listStatus() === 'loaded' && store.items().length === 0),
-      canRename: computed(() => store.activeDetail()?.canRename === true),
+      canRename: computed(
+        () =>
+          store.activeDetail()?.canRename === true &&
+          store.accessSuspendedForId() !== store.activeId(),
+      ),
+      canManageOwners: computed(
+        () =>
+          store.activeDetail()?.roles.includes('Administrator') === true &&
+          store.activeDetail()?.canRename === true &&
+          store.accessSuspendedForId() !== store.activeId(),
+      ),
+      ownersCount: computed(() => store.ownersTotalCount()),
       isBusyWriting: computed(
         () =>
           store.createStatus() === 'submitting' ||
           store.createStatus() === 'reconciling' ||
+          store.addOwnersStatus() === 'submitting' ||
           store.renameStatus() === 'submitting',
       ),
       needsCreateReconcileRetry: computed(
         () => store.createStatus() === 'error' && store.pendingCreate()?.createdCommunityId != null,
+      ),
+      hasAmbiguousCreateRetry: computed(
+        () =>
+          store.createStatus() === 'error' &&
+          store.pendingCreate()?.ambiguous === true &&
+          store.pendingCreate()?.createdCommunityId == null,
+      ),
+      hasAmbiguousAddOwnersRetry: computed(
+        () => store.addOwnersStatus() === 'error' && store.pendingAddOwners()?.ambiguous === true,
       ),
       activeReference: computed(() => {
         const detail = store.activeDetail();
@@ -51,72 +135,167 @@ export const CommunitiesStore = signalStore(
   }),
   withMethods((store, api = inject(CommunitiesApi), login = inject(Login), router = inject(Router)) => {
     let skipNextListRefresh = false;
+    const subjects = createStoreSubjects();
     const resetState = () => {
       skipNextListRefresh = false;
       patchState(store, { ...INITIAL_COMMUNITIES_STATE, sessionEpoch: store.sessionEpoch() + 1 });
     };
+    const handleExpired = createDeferredExpiryHandler(login, () => reset(), inject(DestroyRef));
     const runtime: CommunitiesStoreRuntime = {
       getState: () => getState(store),
       patch: partial => patchState(store, partial),
       api,
       login,
       router,
+      reset$: subjects.reset.asObservable(),
+      leaveHome$: subjects.leaveHome.asObservable(),
       reset: resetState,
-      handleExpired: () => {
-        reset();
-        void login.expireSession();
-      },
+      handleExpired,
       handleLostMembership: epoch => applyLostMembership(runtime, epoch, () => loadList()),
-      markSkipNextListRefresh: () => {
-        skipNextListRefresh = true;
-      },
+      reloadOwners: request => loadOwners(request),
+      triggerDeniedRefresh: request => refreshAfterDenied(request),
+      cancelOwners: () => loadOwners(null),
+      cancelAddOwners: () => subjects.addOwnersCancel.next(),
+      cancelRename: () => subjects.renameCancel.next(),
+      markSkipNextListRefresh: () => { skipNextListRefresh = true; },
     };
     const loadList = rxMethod<boolean | void>(
       pipe(switchMap(active => (active === false ? EMPTY : runLoadList(runtime)))),
     );
-    const loadDetail = rxMethod<string | null>(pipe(switchMap(id => runLoadDetail(runtime, id))));
+    const loadDetail = rxMethod<string | null>(
+      pipe(tap(() => subjects.leaveHome.next()), switchMap(id => runLoadDetail(runtime, id))),
+    );
+    const loadOwners = rxMethod<LoadOwnersRequest | null>(
+      pipe(switchMap(req => runLoadOwners(runtime, req).pipe(takeUntil(merge(subjects.reset, subjects.ownersCancel))))),
+    );
+    const refreshAfterDenied = rxMethod<DeniedRefreshRequest | null>(
+      pipe(switchMap(req => (req ? runDeniedDetailRefresh(runtime, req) : EMPTY))),
+    );
     const createCommunity = rxMethod<CreateCommunitySubmission>(
-      pipe(exhaustMap(submission => runCreateCommunity(runtime, submission))),
+      pipe(exhaustMap(sub => runCreateCommunity(runtime, sub).pipe(takeUntil(runtime.reset$)))),
+    );
+    const addOwners = rxMethod<AddOwnersPayload>(
+      pipe(exhaustMap(p => runAddOwners(runtime, p).pipe(takeUntil(merge(subjects.reset, subjects.addOwnersCancel))))),
     );
     const renameCommunity = rxMethod<RenameCommunityPayload>(
-      pipe(exhaustMap(payload => runRenameCommunity(runtime, payload))),
+      pipe(exhaustMap(p => runRenameCommunity(runtime, p).pipe(takeUntil(merge(subjects.reset, subjects.renameCancel))))),
     );
     const reset = () => {
+      subjects.reset.next();
+      refreshAfterDenied(null);
       loadList(false);
       loadDetail(null);
+      loadOwners(null);
       resetState();
     };
-    const watchSessionChanges = rxMethod<number>(pipe(tap(() => reset())));
-
     return {
       reset,
+      cancelOwnersInFlight: () => subjects.ownersCancel.next(),
       loadList,
       loadDetail,
+      loadOwners,
       createCommunity,
+      addOwners,
       renameCommunity,
-      watchSessionChanges,
-      clearNotice: () => patchState(store, { notice: null }),
-      clearCreateState: () =>
-        patchState(store, { createStatus: 'idle', createError: null, createFieldErrors: {}, pendingCreate: null }),
-      clearRenameState: () =>
-        patchState(store, { renameStatus: 'idle', renameError: null, renameConflict: null, renameTargetId: null }),
       markSkipNextListRefresh: () => {
         skipNextListRefresh = true;
       },
       consumeSkipNextListRefresh: (): boolean => {
-        if (!skipNextListRefresh) {
-          return false;
-        }
+        const skipped = skipNextListRefresh;
         skipNextListRefresh = false;
-        return true;
-      },
-      ensureListLoaded: () => {
-        if (store.listStatus() === 'idle' || (!store.hasLoadedList() && store.listStatus() !== 'loading')) {
-          loadList();
-        }
+        return skipped;
       },
     };
   }),
+  withMethods(store => ({
+    leaveHome: () => {
+      store.loadDetail(null);
+      store.loadOwners(null);
+    },
+    watchSessionChanges: rxMethod<number>(pipe(tap(() => store.reset()))),
+    watchConcealedChanges: rxMethod<boolean>(
+      pipe(
+        filter(Boolean),
+        tap(() => {
+          if (!store.activeDetail() || !store.canManageOwners()) {
+            return;
+          }
+          store.cancelOwnersInFlight();
+          patchState(store, {
+            owners: [],
+            ownersNextCursor: null,
+            ownersLoadingMore: false,
+            ownersReverifyRequired: true,
+            ownersGeneration: store.ownersGeneration() + 1,
+          });
+        }),
+      ),
+    ),
+    watchSessionVerified: rxMethod<number>(
+      pipe(
+        tap(() => {
+          const detail = store.activeDetail();
+          if (detail && store.canManageOwners()) {
+            store.loadOwners({ communityId: detail.id, query: store.ownersQuery(), reverify: true });
+          }
+        }),
+      ),
+    ),
+  })),
+  withMethods(store => ({
+    retryPendingCreate: () => {
+      const pending = store.pendingCreate();
+      if (pending) {
+        store.createCommunity({ fields: pending.payload, onCreated: pending.onCreated });
+      }
+    },
+    dismissPendingCreate: () => patchState(store, CLEARED_CREATE_STATE),
+    retryPendingAddOwners: () => {
+      const pending = store.pendingAddOwners();
+      if (pending) {
+        store.addOwners({
+          communityId: pending.communityId,
+          owners: pending.owners,
+          onComplete: pending.onComplete,
+        });
+      }
+    },
+    dismissPendingAddOwners: () => patchState(store, CLEARED_ADD_OWNERS_STATE),
+    searchOwners: (query: string) => {
+      const id = store.activeDetail()?.id;
+      if (id && store.canManageOwners()) {
+        store.loadOwners({ communityId: id, query });
+      }
+    },
+    loadMoreOwners: () => {
+      const id = store.activeDetail()?.id;
+      const cursor = store.ownersNextCursor();
+      if (
+        id &&
+        cursor &&
+        store.canManageOwners() &&
+        !store.ownersReverifyRequired() &&
+        store.ownersStatus() === 'loaded' &&
+        !store.ownersLoadingMore()
+      ) {
+        store.loadOwners({
+          communityId: id,
+          query: store.ownersQuery(),
+          after: cursor,
+          append: true,
+        });
+      }
+    },
+    clearNotice: () => patchState(store, { notice: null }),
+    clearCreateState: () => patchState(store, CLEARED_CREATE_STATE),
+    clearAddOwnersState: () => patchState(store, CLEARED_ADD_OWNERS_STATE),
+    clearRenameState: () => patchState(store, CLEARED_RENAME_STATE),
+    ensureListLoaded: () => {
+      if (store.listStatus() === 'idle' || (!store.hasLoadedList() && store.listStatus() !== 'loading')) {
+        store.loadList();
+      }
+    },
+  })),
   withHooks({
     onInit(store, login = inject(Login)) {
       let lastEpoch = login.sessionEpoch();
@@ -125,6 +304,17 @@ export const CommunitiesStore = signalStore(
           filter(epoch => {
             const changed = epoch !== lastEpoch;
             lastEpoch = epoch;
+            return changed;
+          }),
+        ),
+      );
+      store.watchConcealedChanges(toObservable(login.sensitiveViewConcealed));
+      let lastVerified = login.sessionVerifiedEpoch();
+      store.watchSessionVerified(
+        toObservable(login.sessionVerifiedEpoch).pipe(
+          filter(epoch => {
+            const changed = epoch !== lastVerified;
+            lastVerified = epoch;
             return changed;
           }),
         ),

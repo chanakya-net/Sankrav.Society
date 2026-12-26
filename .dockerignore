@@ -31,3 +31,5 @@
 **/*.tfvars.json
 **/*.pem
 **/*.key
+
+**/TestResults

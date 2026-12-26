@@ -1,0 +1,161 @@
+<section *transloco="let t" class="register-panel" aria-labelledby="owners-register-heading">
+  <div class="register-panel__head">
+    <h2 id="owners-register-heading" class="ib-panel__title">
+      {{ t('communities.ownersRegister.title') }}
+    </h2>
+
+    @if (totalCount() > 0) {
+      <span class="register-panel__count ib-num">
+        {{
+          t(
+            totalCount() === 1
+              ? 'communities.ownersRegister.countOne'
+              : 'communities.ownersRegister.countMany',
+            { count: totalCount() }
+          )
+        }}
+      </span>
+    }
+  </div>
+
+  @if (showInitialLoading()) {
+    <div class="flex items-center gap-3 p-5" role="status" aria-live="polite">
+      <span class="ib-spinner" aria-hidden="true"></span>
+      <span>{{ t('communities.ownersRegister.loading') }}</span>
+    </div>
+  } @else if (showInitialError()) {
+    <div class="p-5">
+      <ib-error-banner
+        [message]="t(errorKey() ?? 'communities.errors.ownersLoadUnavailable')"
+        [retryLabel]="t('communities.actions.retry')"
+        (retry)="retry.emit()"
+      />
+    </div>
+  } @else if (showEmpty()) {
+    <div class="register-empty">
+      <p class="register-empty__title">{{ t('communities.ownersRegister.emptyTitle') }}</p>
+      <p class="register-empty__desc">{{ t('communities.ownersRegister.emptyDescription') }}</p>
+      <button
+        type="button"
+        ibButton
+        variant="secondary"
+        size="sm"
+        [disabled]="saving()"
+        (click)="addOwners.emit()"
+      >
+        <svg lucideUserPlus [size]="15" aria-hidden="true" />
+        <span>{{ t('communities.actions.addOwners') }}</span>
+      </button>
+    </div>
+  } @else {
+    @if (status() === 'error') {
+      <div class="register-refresh-error">
+        <ib-error-banner
+          [message]="t(errorKey() ?? 'communities.errors.ownersLoadUnavailable')"
+          [retryLabel]="t('communities.actions.retry')"
+          (retry)="retry.emit()"
+        />
+      </div>
+    }
+
+    @if (showToolbar()) {
+      <div class="register-toolbar">
+        <div class="register-search">
+          <svg lucideSearch [size]="16" class="register-search__icon" aria-hidden="true" />
+          <input
+            type="search"
+            class="ib-input register-search__input"
+            [value]="query()"
+            [attr.maxlength]="maxSearchLength"
+            [placeholder]="t('communities.ownersRegister.filterPlaceholder')"
+            [attr.aria-label]="t('communities.ownersRegister.filterLabel')"
+            (input)="onSearchInput($event)"
+          />
+        </div>
+        <span class="register-toolbar__count ib-num">
+          {{
+            t('communities.ownersRegister.filteredSummary', {
+              shown: filteredCount(),
+              total: totalCount(),
+            })
+          }}
+        </span>
+      </div>
+    }
+
+    @if (status() === 'loading' && displayRows().length === 0) {
+      <div class="flex items-center gap-3 p-5" role="status" aria-live="polite">
+        <span class="ib-spinner" aria-hidden="true"></span>
+        <span>{{ t('communities.ownersRegister.loading') }}</span>
+      </div>
+    } @else if (showNoMatches()) {
+      <p class="register-no-match">
+        {{ t('communities.ownersRegister.noMatchesPrefix') }} “{{ query().trim() }}”.
+      </p>
+    } @else if (displayRows().length > 0) {
+      <div class="register-table-wrap">
+        <table class="register-table" [attr.aria-label]="t('communities.ownersRegister.title')">
+          <thead>
+            <tr>
+              <th scope="col">{{ t('communities.owners.unitLabel') }}</th>
+              <th scope="col">{{ t('communities.owners.nameLabel') }}</th>
+              <th scope="col">{{ t('communities.owners.mobileLabel') }}</th>
+              <th scope="col">{{ t('communities.ownersRegister.emailColumn') }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (owner of displayRows(); track owner.unitNumber) {
+              <tr class="register-row">
+                <td
+                  class="register-cell register-cell--unit ib-num"
+                  [attr.data-label]="t('communities.owners.unitLabel')"
+                >
+                  {{ owner.unitNumber }}
+                </td>
+                <td
+                  class="register-cell register-cell--name"
+                  [attr.data-label]="t('communities.owners.nameLabel')"
+                >
+                  {{ owner.ownerName }}
+                </td>
+                <td
+                  class="register-cell register-cell--mobile ib-num"
+                  [attr.data-label]="t('communities.owners.mobileLabel')"
+                >
+                  {{ owner.formattedMobile }}
+                </td>
+                <td
+                  class="register-cell register-cell--email"
+                  [class.register-cell--empty]="!owner.email"
+                  [attr.data-label]="t('communities.ownersRegister.emailColumn')"
+                >
+                  {{ owner.email ?? t('communities.ownersRegister.emailNotProvided') }}
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+
+      @if (showLoadMore()) {
+        <div class="register-footer">
+          <button
+            type="button"
+            ibButton
+            variant="ghost"
+            size="sm"
+            [loading]="loadingMore()"
+            [disabled]="loadingMore()"
+            (click)="loadMore.emit()"
+          >
+            {{
+              remainingCount() > 0
+                ? t('communities.ownersRegister.loadMoreRemaining', { remaining: remainingCount() })
+                : t('communities.ownersRegister.loadMore')
+            }}
+          </button>
+        </div>
+      }
+    }
+  }
+</section>

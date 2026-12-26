@@ -52,12 +52,12 @@ public sealed partial class RegistrationValidator : AbstractValidator<Registrati
     }
 
     [GeneratedRegex(@"\A(?:\+91)?[0-9]{10}\z")]
-    private static partial Regex Phone();
+    internal static partial Regex Phone();
 
     // Match the form's dot-atom local part and DNS labels. Reject display names and consecutive dots.
     [GeneratedRegex(@"\A(?=.{1,64}@)[A-Za-z0-9!#$%&'*+/=?^_`{|}~-]+(?:\.[A-Za-z0-9!#$%&'*+/=?^_`{|}~-]+)*@" +
         @"(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?\.)+[A-Za-z]{2,63}\z")]
-    private static partial Regex Email();
+    internal static partial Regex Email();
 
     internal static bool ValidName(string value) =>
         !string.IsNullOrWhiteSpace(value) && value.Trim().Length <= 120 && !value.Any(char.IsControl);

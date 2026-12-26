@@ -13,6 +13,14 @@ MVC owns the antiforgery bootstrap, session query, local logout and signed-out p
 runtime SDK owns protocol and private receiver endpoints. Its verified callback dispatches OpenSession
 through Wolverine. Only a committed admission produces a cookie. Each protected read checks the provider
 online and rechecks the local session after the network call. Login confers no apartment access.
+`GET /api/auth/session` returns `{ authenticated: true, sessionTag }` (`Cache-Control: no-store`).
+`POST /api/auth/logout` requires both `X-CSRF` and a matching `X-Session-Tag` whenever a 43-character
+`__Host-Society` cookie is present; a missing or mismatched tag returns `401 Unauthorized` without
+revoking the server session or issuing a `Set-Cookie` deletion. Pre-upgrade client bundles that omit
+`X-Session-Tag` must refresh before retrying sign-out. Browser tabs serialize cookie-mutating
+`/auth/identity/complete` and `/api/auth/logout` requests through the Web Locks API with bounded wait
+and request timeouts; environments without Web Locks run without cross-tab lock serialization, leaving
+a narrow late `Set-Cookie` deletion ordering risk across concurrent tabs.
 
 EF Core executes parameterized PostgreSQL statements. Admission takes a shared progress lock before
 checking blocks and writing the unique issuer/subject link, durable signal and session. Inbox and snapshot
@@ -67,3 +75,36 @@ Keep this order for future membership operations. Neither community operation ta
 progress lock. Future flat keys and policies must include the community.
 
 See the [community performance measurements](community-performance.md) for query selection and workload limitations.
+
+### Flat ownership
+
+Creation optionally accepts up to 100 owners with unitNumber, ownerName, mobile and optional email.
+An empty list preserves the original receipt fingerprint. Otherwise the ordered normalized rows and
+registration share one fingerprint. The new administrator writes the register before the same commit.
+POST /api/communities/{id}/owners accepts requestId and 1–100 rows. It follows the rename lock order,
+checks current administrator access before replay, and returns 200 with community detail.
+The batch receipt belongs to the actor and target community. A reused key with different data or an
+already registered unit returns 409. Validation and unit conflicts identify fields by zero-based row.
+
+The register is independent of login accounts. Exact normalized contacts can own multiple units.
+A shared phone alone never links contacts. Unit keys use trimmed invariant uppercase within the
+community. Ownership links reference both records within that community. The runtime has only
+read and insert grants under administrator and transaction-target RLS. No owner details appear
+in the directory, and no notifications or login privileges are issued.
+
+GET /api/communities/{id}/owners rechecks the session and scopes actor and target in a read
+transaction. Missing communities and non-members receive 404. Members without the local
+Administrator role receive 403 (Community.Denied). It returns a paged `{ totalCount, filteredCount,
+items, nextCursor }` response bounded to 1–100 rows per page (`limit`, `after` unit-key cursor,
+optional escaped `q` search up to 120 chars) using a materialized unit/ownership slice before
+joining owner contacts by `(community, id)` under forced RLS. `unit_key` uses `COLLATE "C"`
+(migration `005_owners_unit_key_collation.sql`) so keyset ordering, primary-key index comparisons,
+and ordinal uniqueness match across locales. Filtered searches scan the community's flats in
+`O(flats)` per request, which is designed for residential communities up to low-thousands of flats;
+if communities scale beyond that, skip counts after page 1 or add `pg_trgm` GIN indexes. Ingress
+and proxies must scrub query strings on `/api/communities/*/owners` from access logs. Only this
+non-cacheable register response includes owner contacts. Directory and community detail remain
+independent of the register. Community writes and session logout require `X-Session-Tag` matching
+`/api/auth/session` alongside `X-CSRF`, and community GET endpoints reject any supplied mismatched
+`X-Session-Tag` with `401 Unauthorized` so a stale tab cannot render another account's data, submit
+drafts, or revoke a replacement account cookie.

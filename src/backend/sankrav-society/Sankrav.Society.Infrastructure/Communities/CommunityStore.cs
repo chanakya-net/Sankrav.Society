@@ -18,7 +18,7 @@ internal sealed class DirectoryMapping : IEntityTypeConfiguration<Community>
     }
 }
 
-public sealed class CommunityStore(LoginDatabase db) : ICommunityStore
+public sealed partial class CommunityStore(LoginDatabase db) : ICommunityStore
 {
     // Scope lives in PostgreSQL for this transaction. Delegates never capture a context or actor.
     private static readonly Func<LoginDatabase, IAsyncEnumerable<Community>> DirectoryQuery =

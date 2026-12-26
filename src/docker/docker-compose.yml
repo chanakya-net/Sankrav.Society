@@ -1,19 +1,120 @@
 name: sankrav-society
+
+x-edge: &edge
+  image: sankrav-society-web:local
+  restart: unless-stopped
+  depends_on: [society-api]
+
 services:
   postgres:
     image: postgres:17-alpine
+    container_name: sankrav_society_postgres
+    restart: unless-stopped
     environment:
-      POSTGRES_DB: sankrav_society
-      POSTGRES_USER: society
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in src/docker/.env}
-    ports:
-      - "127.0.0.1:${POSTGRES_PORT:-55432}:5432"
+      POSTGRES_DB: society
+      POSTGRES_PASSWORD_FILE: /run/db/admin
     volumes:
-      - society-data:/var/lib/postgresql/data
+      - database:/var/lib/postgresql/data
+      - ${HOME}/.local/share/sankrav/society/db:/run/db:ro
+      - ../backend/migrations:/migrations:ro
+      - ./init-db.sh:/docker-entrypoint-initdb.d/init.sh:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U society -d sankrav_society"]
-      interval: 5s
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "society"]
+      interval: 3s
       timeout: 3s
-      retries: 10
+      retries: 20
+    networks: [data]
+
+  relay:
+    image: haproxy:3.2-alpine@sha256:b0277d2d1dd31051fc74fe5f81b3ed1c9df10046b43a5ec3cf7eb3ce1e7a7d62
+    restart: unless-stopped
+    volumes:
+      - ./relay.cfg:/usr/local/etc/haproxy/haproxy.cfg:ro
+    networks:
+      clients: {}
+      default:
+        aliases: [accounts.sankrav.test, identity-publisher.sankrav.test]
+
+  society-api:
+    image: sankrav-society-api:local
+    build:
+      context: ../..
+      dockerfile: src/docker/Dockerfile
+      target: api
+    container_name: sankrav_society_api
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      relay:
+        condition: service_started
+    networks: [default, data]
+    environment:
+      ASPNETCORE_URLS: https://+:8443
+      ASPNETCORE_Kestrel__Certificates__Default__Path: /local/society-api.pem
+      ASPNETCORE_Kestrel__Certificates__Default__KeyPath: /local/society-api.key
+      SSL_CERT_FILE: /local/ca.pem
+      ConnectionStrings__Society: Host=postgres;Database=society;Username=society_runtime;Passfile=/local/pgpass;Maximum Pool Size=20
+      Login__Issuer: https://accounts.sankrav.test:8443
+      Login__Publisher: https://identity-publisher.sankrav.test:8443
+      Login__PublicOrigin: https://society.sankrav.test
+      Login__ReceiverOrigin: https://society-receiver.sankrav.test
+      Login__Workload: society-api-local
+      Login__Certificate: /local/society-api-local.pem
+      Login__PrivateKey: /local/society-api-local.key
+      Login__KeyDirectory: /keys
+      Login__ProtectionCertificate: /local/protection.pem
+      Login__ProtectionKey: /local/protection.key
+      Logging__LogLevel__Microsoft.AspNetCore: Warning
+      Logging__LogLevel__System.Net.Http: Warning
+    volumes:
+      - ${HOME}/.local/share/sankrav/society/api:/local:ro
+      - keys:/keys
+
+  web:
+    <<: *edge
+    container_name: sankrav_society_web
+    build:
+      context: ../..
+      dockerfile: src/docker/Dockerfile
+      target: web
+    environment:
+      SITE: society.sankrav.test
+      MODE: public
+    volumes:
+      - ${HOME}/.local/share/sankrav/society/web:/cert:ro
+      - ${HOME}/.local/share/sankrav/society/api/ca.pem:/ca.pem:ro
+    networks:
+      default: {}
+      clients:
+        ipv4_address: ${SOCIETY_PUBLIC_IP:-}
+        aliases: [society.sankrav.test]
+
+  receiver:
+    <<: *edge
+    pull_policy: never
+    environment:
+      SITE: society-receiver.sankrav.test
+      MODE: private
+    volumes:
+      - ${HOME}/.local/share/sankrav/society/receiver:/cert:ro
+      - ${HOME}/.local/share/sankrav/society/api/ca.pem:/ca.pem:ro
+    networks:
+      default: {}
+      receivers:
+        ipv4_address: ${SOCIETY_RECEIVER_IP:-}
+        aliases: [society-receiver.sankrav.test]
+
 volumes:
-  society-data:
+  keys:
+  database:
+
+networks:
+  data:
+    internal: true
+  clients:
+    external: true
+    name: sankrav-identity_clients
+  receivers:
+    external: true
+    name: sankrav-identity_receivers

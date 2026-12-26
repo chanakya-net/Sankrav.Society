@@ -11,8 +11,7 @@
   </ItemGroup>
   <ItemGroup>
     <Using Include="Xunit" />
-    <None Include="../../../migrations/001_login.sql" Link="001_login.sql" CopyToOutputDirectory="PreserveNewest" />
-    <None Include="../../../migrations/002_*.sql;../../../migrations/003_signal_retries.sql" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../../migrations/0*_*.sql" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />

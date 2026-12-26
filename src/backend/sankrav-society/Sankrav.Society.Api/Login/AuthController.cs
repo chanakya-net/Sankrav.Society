@@ -14,13 +14,30 @@ namespace Sankrav.Society.Api.Login;
 public sealed class AuthController(IMessageBus bus, IAntiforgery csrf) : ControllerBase
 {
     internal const string Cookie = "__Host-Society";
+    internal const string SessionTagHeader = "X-Session-Tag";
 
     internal static string Hash(string secret) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(secret)));
+
+    internal static string SessionTag(string secret) =>
+        Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes("society.session.tag:" + Hash(secret))))[..32];
+
+    internal static bool MatchesSessionTag(string secret, string? supplied)
+    {
+        if (string.IsNullOrEmpty(supplied) || supplied.Length != 32)
+        {
+            return false;
+        }
+
+        return CryptographicOperations.FixedTimeEquals(
+            Encoding.ASCII.GetBytes(SessionTag(secret)),
+            Encoding.ASCII.GetBytes(supplied));
+    }
 
     [HttpGet("csrf")]
     public IActionResult Csrf() => Ok(new { token = csrf.GetAndStoreTokens(HttpContext).RequestToken });
 
     [HttpGet("session")]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
     public async Task<IActionResult> Session(CancellationToken ct)
     {
         if (Request.Cookies[Cookie] is not { Length: 43 } secret)
@@ -31,7 +48,7 @@ public sealed class AuthController(IMessageBus bus, IAntiforgery csrf) : Control
         var result = await bus.InvokeAsync<ErrorOr<Success>>(new ReadSession(Hash(secret)), ct);
         if (!result.IsError)
         {
-            return Ok(new { authenticated = true });
+            return Ok(new { authenticated = true, sessionTag = SessionTag(secret) });
         }
 
         return result.FirstError.Type == ErrorType.Unauthorized ? Unauthorized() : StatusCode(503);
@@ -47,6 +64,12 @@ public sealed class AuthController(IMessageBus bus, IAntiforgery csrf) : Control
 
         if (Request.Cookies[Cookie] is { Length: 43 } secret)
         {
+            var suppliedTag = Request.Headers[SessionTagHeader].ToString();
+            if (!MatchesSessionTag(secret, suppliedTag))
+            {
+                return Unauthorized();
+            }
+
             await bus.InvokeAsync<Success>(new CloseSession(Hash(secret)), ct);
         }
 

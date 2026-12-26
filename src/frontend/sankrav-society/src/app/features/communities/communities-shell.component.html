@@ -212,7 +212,7 @@
 
     <main class="shell-main min-w-0 flex-1">
       <div class="workspace-container mx-auto flex min-w-0 flex-col gap-5">
-        @if (login.state() === 'logoutFailed') {
+        @if (login.logoutError()) {
           <ib-error-banner [message]="t('logoutFailed')" />
         }
 

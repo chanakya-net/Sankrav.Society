@@ -1,5 +1,5 @@
-import type { CommunityDetail, CommunitySummary } from '@sankrav.society/api';
-import { HttpClient, HttpErrorResponse } from '@angular/common/http';
+import type { CommunityDetail, CommunityOwnersPage, CommunitySummary } from '@sankrav.society/api';
+import { HttpClient, HttpErrorResponse, type HttpParams } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
@@ -25,10 +25,19 @@ export const DETAIL_B: CommunityDetail = {
   canRename: false,
 };
 
+export const EMPTY_OWNERS_PAGE: CommunityOwnersPage = {
+  totalCount: 0,
+  filteredCount: 0,
+  items: [],
+  nextCursor: null,
+};
+
 export interface MockCommunitiesBackend {
   list: () => Observable<readonly CommunitySummary[]>;
   detail: (id: string) => Observable<CommunityDetail>;
+  listOwners: (id: string, params?: HttpParams) => Observable<CommunityOwnersPage>;
   create: (body: unknown) => Observable<CommunityDetail>;
+  addOwners: (id: string, body: unknown) => Observable<CommunityDetail>;
   rename: (id: string, body: unknown) => Observable<CommunityDetail>;
 }
 
@@ -42,7 +51,9 @@ export async function setupCommunitiesTest(overrides: Partial<MockCommunitiesBac
       ] satisfies readonly CommunitySummary[]),
     ),
     detail: vi.fn((id: string) => of(id.toLowerCase() === ID_B ? DETAIL_B : DETAIL_A)),
+    listOwners: vi.fn(() => of(EMPTY_OWNERS_PAGE)),
     create: vi.fn(() => of(DETAIL_A)),
+    addOwners: vi.fn((id: string) => of(id.toLowerCase() === ID_B ? DETAIL_B : DETAIL_A)),
     rename: vi.fn((_id: string, body: unknown) => {
       const payload = body as { name: string; version: number };
       return of({ ...DETAIL_A, name: payload.name, version: payload.version + 1 });
@@ -50,10 +61,10 @@ export async function setupCommunitiesTest(overrides: Partial<MockCommunitiesBac
     ...overrides,
   };
 
-  const get = vi.fn((url: string) => {
+  const get = vi.fn((url: string, options?: { params?: HttpParams }) => {
     if (url === '/api/auth/session') {
       return signedIn
-        ? of({ authenticated: true })
+        ? of({ authenticated: true, sessionTag: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' })
         : throwError(() => new HttpErrorResponse({ status: 401 }));
     }
     if (url === '/api/auth/csrf') {
@@ -61,6 +72,10 @@ export async function setupCommunitiesTest(overrides: Partial<MockCommunitiesBac
     }
     if (url === '/api/communities') {
       return backend.list();
+    }
+    if (url.startsWith('/api/communities/') && url.endsWith('/owners')) {
+      const rawId = url.slice('/api/communities/'.length, -'/owners'.length);
+      return backend.listOwners(decodeURIComponent(rawId), options?.params);
     }
     if (url.startsWith('/api/communities/')) {
       return backend.detail(decodeURIComponent(url.replace('/api/communities/', '')));
@@ -71,6 +86,10 @@ export async function setupCommunitiesTest(overrides: Partial<MockCommunitiesBac
   const post = vi.fn((url: string, body: unknown) => {
     if (url === '/api/communities') {
       return backend.create(body);
+    }
+    if (url.startsWith('/api/communities/') && url.endsWith('/owners')) {
+      const rawId = url.slice('/api/communities/'.length, -'/owners'.length);
+      return backend.addOwners(decodeURIComponent(rawId), body);
     }
     if (url === '/api/auth/logout') {
       signedIn = false;
@@ -95,7 +114,7 @@ export async function setupCommunitiesTest(overrides: Partial<MockCommunitiesBac
   return { harness, router, backend, get, post, patch };
 }
 
-export function setField(root: HTMLElement, selector: string, value: string, eventName = 'input'): void {
+export function setField(root: ParentNode, selector: string, value: string, eventName = 'input'): void {
   const el = root.querySelector<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>(selector);
   if (!el) {
     throw new Error(`Element not found: ${selector}`);
@@ -111,6 +130,24 @@ export function fillValidCreateForm(root: HTMLElement): void {
   setField(root, '#create-community-pin', '500081');
   setField(root, '#create-community-phone', '98765 43210');
   setField(root, '#create-community-email', 'Office@SriSai.org');
+}
+
+export function fillOwnerRowInputs(
+  root: ParentNode,
+  rowIndex: number,
+  values: { unitNumber: string; ownerName: string; mobile: string; email?: string },
+): void {
+  const rows = Array.from(root.querySelectorAll<HTMLTableRowElement>('tr.owner-row'));
+  const row = rows[rowIndex];
+  if (!row) {
+    throw new Error(`Owner row not found at index ${rowIndex}`);
+  }
+  const inputs = Array.from(row.querySelectorAll<HTMLInputElement>('input'));
+  const fields = [values.unitNumber, values.ownerName, values.mobile, values.email ?? ''];
+  fields.forEach((value, idx) => {
+    inputs[idx].value = value;
+    inputs[idx].dispatchEvent(new Event('input', { bubbles: true }));
+  });
 }
 
 export function findButton(root: ParentNode, text: string): HTMLButtonElement | undefined {

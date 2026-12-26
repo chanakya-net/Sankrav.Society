@@ -12,7 +12,7 @@ using Sankrav.Society.Domain;
 
 namespace Sankrav.Society.Integration.Tests;
 
-public sealed class CommunityTests(LoginFixture fixture) : IClassFixture<LoginFixture>
+public sealed partial class CommunityTests(LoginFixture fixture) : IClassFixture<LoginFixture>
 {
     private const string Route = "/api/communities";
     private static RegisterRequest Form => new(Guid.NewGuid(), " Avenue ", " Street\r\nCity ", "IN-TG", "500001",
@@ -34,6 +34,8 @@ public sealed class CommunityTests(LoginFixture fixture) : IClassFixture<LoginFi
         fixture.Client.CheckAsync(Arg.Any<StatusRequest>(), Arg.Any<CancellationToken>())
             .Returns(new StatusCheck([new(true, 1, now.AddHours(1).ToUnixTimeSeconds())], now));
         http.DefaultRequestHeaders.Add("Cookie", "__Host-Society=" + secret);
+        var session = await http.GetFromJsonAsync<JsonElement>("/api/auth/session");
+        http.DefaultRequestHeaders.Add("X-Session-Tag", session.GetProperty("sessionTag").GetString());
         var token = await http.GetFromJsonAsync<JsonElement>("/api/auth/csrf");
         http.DefaultRequestHeaders.Add("X-CSRF", token.GetProperty("token").GetString());
         return http;

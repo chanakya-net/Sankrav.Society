@@ -1,0 +1,183 @@
+<div *transloco="let t" class="owner-editor">
+  <div class="owner-editor__meta">
+    <p class="owner-editor__limit-note">{{ t('communities.owners.limitNote', { max: maxRows }) }}</p>
+    <p class="owner-editor__count ib-num" aria-live="polite">
+      {{ t('communities.owners.countSummary', { count: filledCount(), max: maxRows }) }}
+    </p>
+  </div>
+
+  @if (batchError(); as batchErrKey) {
+    <p class="owner-editor__batch-error" role="alert">{{ t(batchErrKey, { max: maxRows }) }}</p>
+  }
+
+  <div class="owner-table-wrap">
+    <table class="owner-table" [attr.aria-label]="t('communities.owners.tableLabel')">
+      <thead>
+        <tr>
+          <th scope="col" class="owner-col-unit">
+            {{ t('communities.owners.unitLabel') }}
+            <span class="ib-required" aria-hidden="true"></span>
+          </th>
+          <th scope="col" class="owner-col-name">
+            {{ t('communities.owners.nameLabel') }}
+            <span class="ib-required" aria-hidden="true"></span>
+          </th>
+          <th scope="col" class="owner-col-mobile">
+            {{ t('communities.owners.mobileLabel') }}
+            <span class="ib-required" aria-hidden="true"></span>
+          </th>
+          <th scope="col" class="owner-col-email">
+            {{ t('communities.owners.emailLabel') }}
+          </th>
+          <th scope="col" class="owner-col-action">
+            <span class="sr-only">{{ t('communities.owners.actionsColumn') }}</span>
+          </th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (item of rowViews(); track item.row.id) {
+          <tr class="owner-row" [class.is-row-invalid]="item.hasError">
+            <td class="owner-cell">
+              <label class="owner-cell__label" [for]="item.ids.unitNumber">
+                {{ t('communities.owners.unitLabel') }}
+                <span class="ib-required" aria-hidden="true"></span>
+              </label>
+              <input
+                [id]="item.ids.unitNumber"
+                class="ib-input owner-input"
+                type="text"
+                autocomplete="off"
+                [value]="item.row.unitNumber"
+                [placeholder]="t('communities.owners.unitPlaceholder')"
+                [disabled]="disabled()"
+                [attr.data-dialog-initial-focus]="initialFocusFirst() && item.index === 0 ? '' : null"
+                [attr.aria-invalid]="item.errors.unitNumber ? 'true' : null"
+                [attr.aria-describedby]="item.errors.unitNumber ? item.errorIds.unitNumber : null"
+                (input)="onInput(item.row.id, 'unitNumber', $event)"
+                (blur)="onBlur(item.row.id, 'unitNumber')"
+              />
+              @if (item.errors.unitNumber; as err) {
+                <p class="ib-field__error owner-cell__error" role="alert" [id]="item.errorIds.unitNumber">
+                  {{ t(err) }}
+                </p>
+              }
+            </td>
+
+            <td class="owner-cell">
+              <label class="owner-cell__label" [for]="item.ids.ownerName">
+                {{ t('communities.owners.nameLabel') }}
+                <span class="ib-required" aria-hidden="true"></span>
+              </label>
+              <input
+                [id]="item.ids.ownerName"
+                class="ib-input owner-input"
+                type="text"
+                autocomplete="off"
+                [value]="item.row.ownerName"
+                [placeholder]="t('communities.owners.namePlaceholder')"
+                [disabled]="disabled()"
+                [attr.aria-invalid]="item.errors.ownerName ? 'true' : null"
+                [attr.aria-describedby]="item.errors.ownerName ? item.errorIds.ownerName : null"
+                (input)="onInput(item.row.id, 'ownerName', $event)"
+                (blur)="onBlur(item.row.id, 'ownerName')"
+              />
+              @if (item.errors.ownerName; as err) {
+                <p class="ib-field__error owner-cell__error" role="alert" [id]="item.errorIds.ownerName">
+                  {{ t(err) }}
+                </p>
+              }
+            </td>
+
+            <td class="owner-cell">
+              <label class="owner-cell__label" [for]="item.ids.mobile">
+                {{ t('communities.owners.mobileLabel') }}
+                <span class="ib-required" aria-hidden="true"></span>
+              </label>
+              <input
+                [id]="item.ids.mobile"
+                class="ib-input ib-num owner-input"
+                type="tel"
+                inputmode="tel"
+                autocomplete="off"
+                [value]="item.row.mobile"
+                [placeholder]="t('communities.owners.mobilePlaceholder')"
+                [disabled]="disabled()"
+                [attr.aria-invalid]="item.errors.mobile ? 'true' : null"
+                [attr.aria-describedby]="item.errors.mobile ? item.errorIds.mobile : null"
+                (input)="onInput(item.row.id, 'mobile', $event)"
+                (blur)="onBlur(item.row.id, 'mobile')"
+              />
+              @if (item.errors.mobile; as err) {
+                <p class="ib-field__error owner-cell__error" role="alert" [id]="item.errorIds.mobile">
+                  {{ t(err) }}
+                </p>
+              }
+            </td>
+
+            <td class="owner-cell">
+              <label class="owner-cell__label" [for]="item.ids.email">
+                {{ t('communities.owners.emailLabel') }}
+              </label>
+              <input
+                [id]="item.ids.email"
+                class="ib-input owner-input"
+                type="email"
+                autocomplete="off"
+                [value]="item.row.email"
+                [placeholder]="t('communities.owners.emailPlaceholder')"
+                [disabled]="disabled()"
+                [attr.aria-invalid]="item.errors.email ? 'true' : null"
+                [attr.aria-describedby]="item.errors.email ? item.errorIds.email : null"
+                (input)="onInput(item.row.id, 'email', $event)"
+                (blur)="onBlur(item.row.id, 'email')"
+              />
+              @if (item.errors.email; as err) {
+                <p class="ib-field__error owner-cell__error" role="alert" [id]="item.errorIds.email">
+                  {{ t(err) }}
+                </p>
+              }
+            </td>
+
+            <td class="owner-cell owner-cell--action">
+              <span class="owner-card-title ib-num">
+                {{ t('communities.owners.rowHeading', { number: item.displayIndex }) }}
+              </span>
+              <button
+                type="button"
+                ibButton
+                variant="ghost"
+                size="sm"
+                class="owner-remove-btn"
+                [disabled]="disabled() || !item.canRemove"
+                [attr.aria-label]="t('communities.owners.removeRowLabel', { number: item.displayIndex })"
+                [attr.title]="t('communities.actions.remove')"
+                (click)="removeRow(item.row.id)"
+              >
+                <svg lucideTrash2 [size]="16" aria-hidden="true" />
+                <span class="owner-remove-btn__text">{{ t('communities.actions.remove') }}</span>
+              </button>
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+
+  <div class="owner-editor__toolbar">
+    <button
+      type="button"
+      ibButton
+      variant="outline"
+      size="sm"
+      [disabled]="disabled() || atMaxRows()"
+      (click)="addRow()"
+    >
+      <svg lucidePlus [size]="15" aria-hidden="true" />
+      <span>{{ t('communities.actions.addAnotherOwner') }}</span>
+    </button>
+
+    @if (atMaxRows()) {
+      <span class="ib-field__hint">{{ t('communities.owners.maxReached', { max: maxRows }) }}</span>
+    }
+  </div>
+</div>

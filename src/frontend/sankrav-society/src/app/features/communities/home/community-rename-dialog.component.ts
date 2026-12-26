@@ -7,10 +7,17 @@ import {
   output,
   signal,
   viewChild,
+  type OnDestroy,
   type OnInit,
 } from '@angular/core';
 import { TranslocoDirective, TranslocoService } from '@jsverse/transloco';
-import { IbButtonDirective, IbConfirmService, IbDialogComponent, IbErrorBannerComponent } from '@sankrav.society/ui';
+import {
+  IbButtonDirective,
+  IbConfirmService,
+  IbDialogComponent,
+  IbErrorBannerComponent,
+  type IbConfirmRequest,
+} from '@sankrav.society/ui';
 import { CommunitiesStore } from '../communities.store';
 import { CommunityNameFieldComponent } from '../shared/community-name-field.component';
 import { normalizeCommunityName, validateCommunityName } from '../shared/community-name.validation';
@@ -28,7 +35,7 @@ import { normalizeCommunityName, validateCommunityName } from '../shared/communi
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './community-rename-dialog.component.html',
 })
-export class CommunityRenameDialogComponent implements OnInit {
+export class CommunityRenameDialogComponent implements OnInit, OnDestroy {
   readonly communityId = input.required<string>();
   readonly initialName = input.required<string>();
   readonly initialVersion = input.required<number>();
@@ -43,6 +50,9 @@ export class CommunityRenameDialogComponent implements OnInit {
   protected readonly draftName = signal('');
   protected readonly submitted = signal(false);
   protected readonly touched = signal(false);
+  private confirmOpen = false;
+  private activeConfirmRequest: IbConfirmRequest | null = null;
+  private destroyed = false;
   private readonly nameField = viewChild(CommunityNameFieldComponent);
 
   protected readonly conflict = computed(() => {
@@ -70,6 +80,14 @@ export class CommunityRenameDialogComponent implements OnInit {
     this.store.clearRenameState();
     this.draftName.set(this.initialName());
     this.dirtyChange.emit(false);
+  }
+
+  ngOnDestroy(): void {
+    this.destroyed = true;
+    if (this.activeConfirmRequest) {
+      this.confirm.cancel(this.activeConfirmRequest);
+      this.activeConfirmRequest = null;
+    }
   }
 
   protected onNameChange(value: string): void {
@@ -116,18 +134,29 @@ export class CommunityRenameDialogComponent implements OnInit {
   }
 
   protected async requestCancel(): Promise<void> {
-    if (this.saving()) {
+    if (this.saving() || this.confirmOpen) {
       return;
     }
     if (this.isDirty()) {
-      const discard = await this.confirm.confirm({
+      const request: IbConfirmRequest = {
         title: this.transloco.translate('communities.confirm.discardTitle'),
         message: this.transloco.translate('communities.confirm.discardRenameMessage'),
         confirmLabel: this.transloco.translate('communities.confirm.discardConfirm'),
         cancelLabel: this.transloco.translate('communities.confirm.keepEditing'),
         tone: 'danger',
-      });
-      if (!discard) {
+      };
+      this.confirmOpen = true;
+      this.activeConfirmRequest = request;
+      let discard: boolean;
+      try {
+        discard = await this.confirm.confirm(request);
+      } finally {
+        if (this.activeConfirmRequest === request) {
+          this.activeConfirmRequest = null;
+        }
+        this.confirmOpen = false;
+      }
+      if (!discard || this.destroyed) {
         return;
       }
     }
@@ -135,6 +164,9 @@ export class CommunityRenameDialogComponent implements OnInit {
   }
 
   private finishClose(): void {
+    if (this.destroyed) {
+      return;
+    }
     this.store.clearRenameState();
     this.dirtyChange.emit(false);
     this.closed.emit();

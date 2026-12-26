@@ -4,250 +4,534 @@
       <h1 class="ib-page-title" data-route-heading tabindex="-1">{{ t('communities.create.title') }}</h1>
       <p class="ib-subtitle">{{ t('communities.create.subtitle') }}</p>
     </div>
+
+    <nav class="wizard-stepper" [attr.aria-label]="t('communities.create.stepNavLabel')">
+      <ol class="wizard-stepper__list">
+        <li>
+          <button
+            type="button"
+            class="wizard-step"
+            [class.is-active]="step() === 1"
+            [class.is-complete]="step() === 2"
+            [attr.aria-current]="step() === 1 ? 'step' : null"
+            [disabled]="submissionLocked() || step() === 1"
+            (click)="goBackToStep1()"
+          >
+            <span class="wizard-step__num ib-num" aria-hidden="true">
+              @if (step() === 2) {
+                <svg lucideCheck [size]="13" />
+              } @else {
+                1
+              }
+            </span>
+            <span class="wizard-step__label">{{ t('communities.create.step1Label') }}</span>
+          </button>
+        </li>
+
+        <li class="wizard-stepper__sep" aria-hidden="true"></li>
+
+        <li>
+          <button
+            type="button"
+            class="wizard-step"
+            [class.is-active]="step() === 2"
+            [attr.aria-current]="step() === 2 ? 'step' : null"
+            [disabled]="submissionLocked() || step() === 2"
+            (click)="goToStep2()"
+          >
+            <span class="wizard-step__num ib-num" aria-hidden="true">2</span>
+            <span class="wizard-step__label">{{ t('communities.create.step2Label') }}</span>
+          </button>
+        </li>
+      </ol>
+    </nav>
   </header>
 
   <section class="create-panel">
-    <div class="create-split">
-      <form class="create-split__form" novalidate (submit)="submit($event)">
-        @if (store.createError(); as errorKey) {
+    @if (login.sensitiveViewConcealed()) {
+      <div class="p-5">
+        @if (login.showReverifyRetry()) {
           <ib-error-banner
-            [message]="t(errorKey)"
-            [retryLabel]="t(store.needsCreateReconcileRetry() ? 'communities.actions.retryLoad' : 'communities.actions.retry')"
-            (retry)="retryError()"
+            [message]="t('communities.errors.sessionReverify')"
+            [retryLabel]="t('communities.actions.retry')"
+            (retry)="retrySession()"
           />
-        }
-
-        <div class="form-group-block" role="group" aria-labelledby="community-details-heading">
-          <h2 class="ib-panel__title" id="community-details-heading">{{ t('communities.create.detailsSection') }}</h2>
-
-          <div class="ib-form-grid">
-            <div class="ib-form-grid__wide">
-              <app-community-name-field
-                inputId="create-community-name"
-                [value]="name()"
-                [errorKey]="fieldErrors().name ?? null"
-                [disabled]="saving()"
-                (valueChange)="updateField('name', $event)"
-                (blurred)="markTouched('name')"
-              />
-            </div>
-
-            <div class="ib-field ib-form-grid__wide">
-              <label for="create-community-address">
-                {{ t('communities.create.addressLabel') }}
-                <span class="ib-required" aria-hidden="true"></span>
-              </label>
-              <textarea
-                #addressEl
-                id="create-community-address"
-                class="ib-textarea"
-                rows="2"
-                autocomplete="street-address"
-                [value]="address()"
-                [placeholder]="t('communities.create.addressPlaceholder')"
-                [disabled]="saving()"
-                [attr.required]="true"
-                [attr.aria-required]="'true'"
-                [attr.aria-invalid]="fieldErrors().address ? 'true' : null"
-                [attr.aria-describedby]="fieldErrors().address ? 'create-community-address-error' : 'create-community-address-hint'"
-                (input)="onTextInput('address', $event)"
-                (blur)="markTouched('address')"
-              ></textarea>
-              <span class="ib-field__hint" id="create-community-address-hint">{{ t('communities.create.addressHint') }}</span>
-              @if (fieldErrors().address; as err) {
-                <p class="ib-field__error" role="alert" id="create-community-address-error">{{ t(err) }}</p>
-              }
-            </div>
-
-            <div class="ib-field">
-              <label for="create-community-state">
-                {{ t('communities.create.stateLabel') }}
-                <span class="ib-required" aria-hidden="true"></span>
-              </label>
-              <select
-                #stateEl
-                id="create-community-state"
-                class="ib-select"
-                autocomplete="address-level1"
-                [value]="stateCode()"
-                [disabled]="saving()"
-                [attr.required]="true"
-                [attr.aria-required]="'true'"
-                [attr.aria-invalid]="fieldErrors().stateCode ? 'true' : null"
-                [attr.aria-describedby]="fieldErrors().stateCode ? 'create-community-state-error' : null"
-                (change)="onTextInput('stateCode', $event)"
-                (blur)="markTouched('stateCode')"
-              >
-                <option value="">{{ t('communities.create.statePlaceholder') }}</option>
-                @for (code of stateCodes; track code) {
-                  <option [value]="code">{{ t('communities.states.' + code) }}</option>
-                }
-              </select>
-              @if (fieldErrors().stateCode; as err) {
-                <p class="ib-field__error" role="alert" id="create-community-state-error">{{ t(err) }}</p>
-              }
-            </div>
-
-            <div class="ib-field">
-              <label for="create-community-pin">
-                {{ t('communities.create.pinLabel') }}
-                <span class="ib-required" aria-hidden="true"></span>
-              </label>
-              <input
-                #pinEl
-                id="create-community-pin"
-                class="ib-input ib-num"
-                type="text"
-                inputmode="numeric"
-                autocomplete="postal-code"
-                [value]="pinCode()"
-                [placeholder]="t('communities.create.pinPlaceholder')"
-                [disabled]="saving()"
-                [attr.required]="true"
-                [attr.aria-required]="'true'"
-                [attr.aria-invalid]="fieldErrors().pinCode ? 'true' : null"
-                [attr.aria-describedby]="fieldErrors().pinCode ? 'create-community-pin-error' : 'create-community-pin-hint'"
-                (input)="onTextInput('pinCode', $event)"
-                (blur)="markTouched('pinCode')"
-              />
-              <span class="ib-field__hint" id="create-community-pin-hint">{{ t('communities.create.pinHint') }}</span>
-              @if (fieldErrors().pinCode; as err) {
-                <p class="ib-field__error" role="alert" id="create-community-pin-error">{{ t(err) }}</p>
-              }
-            </div>
-          </div>
-        </div>
-
-        <div class="form-group-block" role="group" aria-labelledby="community-contact-heading">
-          <h2 class="ib-panel__title" id="community-contact-heading">{{ t('communities.create.contactSection') }}</h2>
-
-          <div class="ib-form-grid">
-            <div class="ib-field">
-              <label for="create-community-phone">
-                {{ t('communities.create.phoneLabel') }}
-                <span class="ib-required" aria-hidden="true"></span>
-              </label>
-              <input
-                #phoneEl
-                id="create-community-phone"
-                class="ib-input ib-num"
-                type="tel"
-                inputmode="tel"
-                autocomplete="tel"
-                [value]="contactPhone()"
-                [placeholder]="t('communities.create.phonePlaceholder')"
-                [disabled]="saving()"
-                [attr.required]="true"
-                [attr.aria-required]="'true'"
-                [attr.aria-invalid]="fieldErrors().contactPhone ? 'true' : null"
-                [attr.aria-describedby]="fieldErrors().contactPhone ? 'create-community-phone-error' : 'create-community-phone-hint'"
-                (input)="onTextInput('contactPhone', $event)"
-                (blur)="markTouched('contactPhone')"
-              />
-              <span class="ib-field__hint" id="create-community-phone-hint">{{ t('communities.create.phoneHint') }}</span>
-              @if (fieldErrors().contactPhone; as err) {
-                <p class="ib-field__error" role="alert" id="create-community-phone-error">{{ t(err) }}</p>
-              }
-            </div>
-
-            <div class="ib-field">
-              <label for="create-community-email">
-                {{ t('communities.create.emailLabel') }}
-                <span class="ib-required" aria-hidden="true"></span>
-              </label>
-              <input
-                #emailEl
-                id="create-community-email"
-                class="ib-input"
-                type="email"
-                autocomplete="email"
-                [value]="contactEmail()"
-                [placeholder]="t('communities.create.emailPlaceholder')"
-                [disabled]="saving()"
-                [attr.required]="true"
-                [attr.aria-required]="'true'"
-                [attr.aria-invalid]="fieldErrors().contactEmail ? 'true' : null"
-                [attr.aria-describedby]="fieldErrors().contactEmail ? 'create-community-email-error' : null"
-                (input)="onTextInput('contactEmail', $event)"
-                (blur)="markTouched('contactEmail')"
-              />
-              @if (fieldErrors().contactEmail; as err) {
-                <p class="ib-field__error" role="alert" id="create-community-email-error">{{ t(err) }}</p>
-              }
-            </div>
-          </div>
-        </div>
-
-        @if (saving()) {
-          <p class="flex items-center gap-2 text-sm" role="status" aria-live="polite">
+        } @else {
+          <div class="flex items-center gap-3 py-2" role="status" aria-live="polite">
             <span class="ib-spinner" aria-hidden="true"></span>
-            <span>{{ t(store.createStatus() === 'reconciling' ? 'communities.create.reconciling' : 'communities.create.saving') }}</span>
-          </p>
+            <span>{{ t('communities.errors.sessionVerifying') }}</span>
+          </div>
         }
-
-        <div class="form-footer-bar">
-          <span class="ib-field__hint">{{ t('communities.create.adminNote') }}</span>
-
-          <div class="ib-actions">
-            @if (showCancel()) {
-              <button ibButton type="button" variant="outline" [disabled]="saving()" (click)="cancel()">
-                {{ t('communities.actions.cancel') }}
-              </button>
-            }
-
-            <button ibButton type="submit" variant="primary" [disabled]="saving()" [loading]="saving()">
-              {{ t('communities.actions.createCommunity') }}
-            </button>
-          </div>
-        </div>
-      </form>
-
-      <aside class="create-split__rail" [attr.aria-label]="t('communities.create.previewLabel')">
-        <div class="preview-card">
-          <span class="preview-card__label text-xs font-semibold">{{ t('communities.create.previewLabel') }}</span>
-          <div class="preview-card__name text-lg font-bold">
-            {{ name().trim() || t('communities.create.namePlaceholder') }}
-          </div>
-          <div class="preview-card__address text-sm leading-snug">
-            <div>{{ address().trim() || t('communities.create.addressPlaceholder') }}</div>
-            @if (stateCode() || pinCode().trim()) {
-              <div class="ib-num mt-0.5">
-                @if (stateCode(); as code) {
-                  {{ t('communities.states.' + code) }}
-                }
-                @if (stateCode() && pinCode().trim()) {
-                  ·
-                }
-                {{ pinCode().trim() }}
+      </div>
+    } @else if (step() === 1) {
+      <div class="create-split">
+        <form class="create-split__form" novalidate (submit)="goToStep2($event)">
+          @if (store.createError(); as errorKey) {
+            @if (store.hasAmbiguousCreateRetry()) {
+              <div class="ib-error-banner ambiguous-banner" role="alert">
+                <div class="ambiguous-banner__copy">
+                  <span>{{ t(errorKey) }}</span>
+                  <div class="ib-actions">
+                    <button
+                      type="button"
+                      ibButton
+                      variant="primary"
+                      size="sm"
+                      [disabled]="saving()"
+                      (click)="retryPendingSubmission()"
+                    >
+                      {{ t('communities.actions.retrySameSubmission') }}
+                    </button>
+                    <button
+                      type="button"
+                      ibButton
+                      variant="outline"
+                      size="sm"
+                      [disabled]="saving()"
+                      (click)="startFreshSubmission()"
+                    >
+                      {{ t('communities.actions.startFresh') }}
+                    </button>
+                  </div>
+                </div>
               </div>
+            } @else {
+              <ib-error-banner
+                [message]="t(errorKey)"
+                [retryLabel]="
+                  store.needsCreateReconcileRetry()
+                    ? t('communities.actions.retryLoad')
+                    : canSimpleRetryBanner()
+                      ? t('communities.actions.retry')
+                      : ''
+                "
+                (retry)="retryError()"
+              />
             }
+          }
+
+          <div class="form-group-block" role="group" aria-labelledby="community-details-heading">
+            <h2 class="ib-panel__title" id="community-details-heading">{{ t('communities.create.detailsSection') }}</h2>
+
+            <div class="ib-form-grid">
+              <div class="ib-form-grid__wide">
+                <app-community-name-field
+                  inputId="create-community-name"
+                  [value]="name()"
+                  [errorKey]="fieldErrors().name ?? null"
+                  [disabled]="submissionLocked()"
+                  (valueChange)="updateField('name', $event)"
+                  (blurred)="markTouched('name')"
+                />
+              </div>
+
+              <div class="ib-field ib-form-grid__wide">
+                <label for="create-community-address">
+                  {{ t('communities.create.addressLabel') }}
+                  <span class="ib-required" aria-hidden="true"></span>
+                </label>
+                <textarea
+                  #addressEl
+                  id="create-community-address"
+                  class="ib-textarea"
+                  rows="2"
+                  autocomplete="street-address"
+                  [value]="address()"
+                  [placeholder]="t('communities.create.addressPlaceholder')"
+                  [disabled]="submissionLocked()"
+                  [attr.required]="true"
+                  [attr.aria-required]="'true'"
+                  [attr.aria-invalid]="fieldErrors().address ? 'true' : null"
+                  [attr.aria-describedby]="fieldErrors().address ? 'create-community-address-error' : 'create-community-address-hint'"
+                  (input)="onTextInput('address', $event)"
+                  (blur)="markTouched('address')"
+                ></textarea>
+                <span class="ib-field__hint" id="create-community-address-hint">{{ t('communities.create.addressHint') }}</span>
+                @if (fieldErrors().address; as err) {
+                  <p class="ib-field__error" role="alert" id="create-community-address-error">{{ t(err) }}</p>
+                }
+              </div>
+
+              <div class="ib-field">
+                <label for="create-community-state">
+                  {{ t('communities.create.stateLabel') }}
+                  <span class="ib-required" aria-hidden="true"></span>
+                </label>
+                <select
+                  #stateEl
+                  id="create-community-state"
+                  class="ib-select"
+                  autocomplete="address-level1"
+                  [value]="stateCode()"
+                  [disabled]="submissionLocked()"
+                  [attr.required]="true"
+                  [attr.aria-required]="'true'"
+                  [attr.aria-invalid]="fieldErrors().stateCode ? 'true' : null"
+                  [attr.aria-describedby]="fieldErrors().stateCode ? 'create-community-state-error' : null"
+                  (change)="onTextInput('stateCode', $event)"
+                  (blur)="markTouched('stateCode')"
+                >
+                  <option value="" [selected]="stateCode() === ''">{{ t('communities.create.statePlaceholder') }}</option>
+                  @for (code of stateCodes; track code) {
+                    <option [value]="code" [selected]="stateCode() === code">{{ t('communities.states.' + code) }}</option>
+                  }
+                </select>
+                @if (fieldErrors().stateCode; as err) {
+                  <p class="ib-field__error" role="alert" id="create-community-state-error">{{ t(err) }}</p>
+                }
+              </div>
+
+              <div class="ib-field">
+                <label for="create-community-pin">
+                  {{ t('communities.create.pinLabel') }}
+                  <span class="ib-required" aria-hidden="true"></span>
+                </label>
+                <input
+                  #pinEl
+                  id="create-community-pin"
+                  class="ib-input ib-num"
+                  type="text"
+                  inputmode="numeric"
+                  autocomplete="postal-code"
+                  [value]="pinCode()"
+                  [placeholder]="t('communities.create.pinPlaceholder')"
+                  [disabled]="submissionLocked()"
+                  [attr.required]="true"
+                  [attr.aria-required]="'true'"
+                  [attr.aria-invalid]="fieldErrors().pinCode ? 'true' : null"
+                  [attr.aria-describedby]="fieldErrors().pinCode ? 'create-community-pin-error' : 'create-community-pin-hint'"
+                  (input)="onTextInput('pinCode', $event)"
+                  (blur)="markTouched('pinCode')"
+                />
+                <span class="ib-field__hint" id="create-community-pin-hint">{{ t('communities.create.pinHint') }}</span>
+                @if (fieldErrors().pinCode; as err) {
+                  <p class="ib-field__error" role="alert" id="create-community-pin-error">{{ t(err) }}</p>
+                }
+              </div>
+            </div>
           </div>
-          <div class="preview-card__meta text-xs">
-            <span>
-              {{ t('communities.create.previewRoleLabel') }}:
-              <strong class="preview-card__role">{{ t('communities.roles.Administrator') }}</strong>
-            </span>
-            <span class="preview-card__contact">
-              {{ previewContact() || t('communities.create.previewContactFallback') }}
-            </span>
+
+          <div class="form-group-block" role="group" aria-labelledby="community-contact-heading">
+            <h2 class="ib-panel__title" id="community-contact-heading">{{ t('communities.create.contactSection') }}</h2>
+
+            <div class="ib-form-grid">
+              <div class="ib-field">
+                <label for="create-community-phone">
+                  {{ t('communities.create.phoneLabel') }}
+                  <span class="ib-required" aria-hidden="true"></span>
+                </label>
+                <input
+                  #phoneEl
+                  id="create-community-phone"
+                  class="ib-input ib-num"
+                  type="tel"
+                  inputmode="tel"
+                  autocomplete="tel"
+                  [value]="contactPhone()"
+                  [placeholder]="t('communities.create.phonePlaceholder')"
+                  [disabled]="submissionLocked()"
+                  [attr.required]="true"
+                  [attr.aria-required]="'true'"
+                  [attr.aria-invalid]="fieldErrors().contactPhone ? 'true' : null"
+                  [attr.aria-describedby]="fieldErrors().contactPhone ? 'create-community-phone-error' : 'create-community-phone-hint'"
+                  (input)="onTextInput('contactPhone', $event)"
+                  (blur)="markTouched('contactPhone')"
+                />
+                <span class="ib-field__hint" id="create-community-phone-hint">{{ t('communities.create.phoneHint') }}</span>
+                @if (fieldErrors().contactPhone; as err) {
+                  <p class="ib-field__error" role="alert" id="create-community-phone-error">{{ t(err) }}</p>
+                }
+              </div>
+
+              <div class="ib-field">
+                <label for="create-community-email">
+                  {{ t('communities.create.emailLabel') }}
+                  <span class="ib-required" aria-hidden="true"></span>
+                </label>
+                <input
+                  #emailEl
+                  id="create-community-email"
+                  class="ib-input"
+                  type="email"
+                  autocomplete="email"
+                  [value]="contactEmail()"
+                  [placeholder]="t('communities.create.emailPlaceholder')"
+                  [disabled]="submissionLocked()"
+                  [attr.required]="true"
+                  [attr.aria-required]="'true'"
+                  [attr.aria-invalid]="fieldErrors().contactEmail ? 'true' : null"
+                  [attr.aria-describedby]="fieldErrors().contactEmail ? 'create-community-email-error' : null"
+                  (input)="onTextInput('contactEmail', $event)"
+                  (blur)="markTouched('contactEmail')"
+                />
+                @if (fieldErrors().contactEmail; as err) {
+                  <p class="ib-field__error" role="alert" id="create-community-email-error">{{ t(err) }}</p>
+                }
+              </div>
+            </div>
           </div>
+
+          @if (saving()) {
+            <p class="flex items-center gap-2 text-sm" role="status" aria-live="polite">
+              <span class="ib-spinner" aria-hidden="true"></span>
+              <span>
+                {{
+                  t(
+                    store.createStatus() === 'reconciling'
+                      ? 'communities.create.reconciling'
+                      : 'communities.create.saving'
+                  )
+                }}
+              </span>
+            </p>
+          }
+
+          <div class="form-footer-bar">
+            <span class="ib-field__hint">{{ t('communities.create.adminNote') }}</span>
+
+            <div class="ib-actions">
+              @if (showCancel()) {
+                <button ibButton type="button" variant="ghost" [disabled]="saving()" (click)="cancel()">
+                  {{ t('communities.actions.cancel') }}
+                </button>
+              }
+
+              @if (!hasEnteredOwners()) {
+                <button
+                  ibButton
+                  type="button"
+                  variant="secondary"
+                  [disabled]="submissionLocked()"
+                  [loading]="saving()"
+                  (click)="requestFinish()"
+                >
+                  {{ t('communities.actions.finish') }}
+                </button>
+              }
+
+              <button ibButton type="submit" variant="primary" [disabled]="submissionLocked()">
+                <span>{{ t('communities.actions.next') }}</span>
+                <svg lucideArrowRight [size]="15" aria-hidden="true" />
+              </button>
+            </div>
+          </div>
+        </form>
+
+        <aside class="create-split__rail" [attr.aria-label]="t('communities.create.previewLabel')">
+          <div class="preview-card">
+            <span class="preview-card__label text-xs font-semibold">{{ t('communities.create.previewLabel') }}</span>
+            <div class="preview-card__name text-lg font-bold">
+              {{ name().trim() || t('communities.create.namePlaceholder') }}
+            </div>
+            <div class="preview-card__address text-sm leading-snug">
+              <div>{{ address().trim() || t('communities.create.addressPlaceholder') }}</div>
+              @if (stateCode() || pinCode().trim()) {
+                <div class="ib-num mt-0.5">
+                  @if (stateCode(); as code) {
+                    {{ t('communities.states.' + code) }}
+                  }
+                  @if (stateCode() && pinCode().trim()) {
+                    ·
+                  }
+                  {{ pinCode().trim() }}
+                </div>
+              }
+            </div>
+            <div class="preview-card__meta text-xs">
+              <span>
+                {{ t('communities.create.previewRoleLabel') }}:
+                <strong class="preview-card__role">{{ t('communities.roles.Administrator') }}</strong>
+              </span>
+              <span class="preview-card__contact">
+                {{ previewContact() || t('communities.create.previewContactFallback') }}
+              </span>
+              @if (filledOwnerCount() > 0) {
+                <span class="preview-card__staged ib-num">
+                  {{
+                    t(
+                      filledOwnerCount() === 1
+                        ? 'communities.create.previewOwnersStagedOne'
+                        : 'communities.create.previewOwnersStagedMany',
+                      { count: filledOwnerCount() }
+                    )
+                  }}
+                </span>
+              }
+            </div>
+          </div>
+
+          <ul class="rail-checklist m-0 grid list-none gap-2.5 p-0 text-sm">
+            <li class="flex items-start gap-2">
+              <svg lucideCheck [size]="15" class="rail-checklist__icon mt-0.5 shrink-0" aria-hidden="true" />
+              <span>{{ t('communities.create.tip1') }}</span>
+            </li>
+            <li class="flex items-start gap-2">
+              <svg lucideCheck [size]="15" class="rail-checklist__icon mt-0.5 shrink-0" aria-hidden="true" />
+              <span>{{ t('communities.create.tip2') }}</span>
+            </li>
+            <li class="flex items-start gap-2">
+              <svg lucideCheck [size]="15" class="rail-checklist__icon mt-0.5 shrink-0" aria-hidden="true" />
+              <span>{{ t('communities.create.tip3') }}</span>
+            </li>
+          </ul>
+        </aside>
+      </div>
+    } @else {
+      <div class="owners-step">
+        <div class="owners-step__context">
+          <div class="owners-step__context-copy">
+            <h2 class="ib-panel__title owners-step__heading">{{ t('communities.create.step2Heading') }}</h2>
+            <p class="owners-step__apartment">
+              <strong class="owners-step__apartment-name">{{ name().trim() }}</strong>
+              @if (stateCode(); as code) {
+                <span class="owners-step__apartment-meta">
+                  · {{ t('communities.states.' + code) }}
+                  @if (pinCode().trim()) {
+                    <span class="ib-num">· {{ pinCode().trim() }}</span>
+                  }
+                </span>
+              }
+            </p>
+          </div>
+          <p class="ib-field__hint owners-step__skip-hint">{{ t('communities.create.step2SkipHint') }}</p>
         </div>
 
-        <ul class="rail-checklist m-0 grid list-none gap-2.5 p-0 text-sm">
-          <li class="flex items-start gap-2">
-            <svg lucideCheck [size]="15" class="rail-checklist__icon mt-0.5 shrink-0" aria-hidden="true" />
-            <span>{{ t('communities.create.tip1') }}</span>
-          </li>
-          <li class="flex items-start gap-2">
-            <svg lucideCheck [size]="15" class="rail-checklist__icon mt-0.5 shrink-0" aria-hidden="true" />
-            <span>{{ t('communities.create.tip2') }}</span>
-          </li>
-          <li class="flex items-start gap-2">
-            <svg lucideCheck [size]="15" class="rail-checklist__icon mt-0.5 shrink-0" aria-hidden="true" />
-            <span>{{ t('communities.create.tip3') }}</span>
-          </li>
-        </ul>
-      </aside>
-    </div>
+        <form class="owners-step__form" novalidate (submit)="submitWithOwners($event)">
+          @if (store.createError(); as errorKey) {
+            @if (store.hasAmbiguousCreateRetry()) {
+              <div class="ib-error-banner ambiguous-banner" role="alert">
+                <div class="ambiguous-banner__copy">
+                  <span>{{ t(errorKey) }}</span>
+                  <div class="ib-actions">
+                    <button
+                      type="button"
+                      ibButton
+                      variant="primary"
+                      size="sm"
+                      [disabled]="saving()"
+                      (click)="retryPendingSubmission()"
+                    >
+                      {{ t('communities.actions.retrySameSubmission') }}
+                    </button>
+                    <button
+                      type="button"
+                      ibButton
+                      variant="outline"
+                      size="sm"
+                      [disabled]="saving()"
+                      (click)="startFreshSubmission()"
+                    >
+                      {{ t('communities.actions.startFresh') }}
+                    </button>
+                  </div>
+                </div>
+              </div>
+            } @else {
+              <ib-error-banner
+                [message]="t(errorKey)"
+                [retryLabel]="
+                  store.needsCreateReconcileRetry()
+                    ? t('communities.actions.retryLoad')
+                    : canSimpleRetryBanner()
+                      ? t('communities.actions.retry')
+                      : ''
+                "
+                (retry)="retryError()"
+              />
+            }
+          }
+
+          <app-owner-batch-editor
+            idPrefix="create-owners"
+            [rows]="ownerRows()"
+            [rowErrors]="visibleOwnerErrors()"
+            [batchError]="ownerBatchError()"
+            [disabled]="submissionLocked()"
+            (rowsChange)="onOwnerRowsChange($event)"
+            (fieldTouched)="onOwnerFieldTouched($event)"
+            (fieldEdited)="onOwnerFieldEdited($event)"
+          />
+
+          @if (saving()) {
+            <p class="flex items-center gap-2 text-sm" role="status" aria-live="polite">
+              <span class="ib-spinner" aria-hidden="true"></span>
+              <span>
+                {{
+                  t(
+                    store.createStatus() === 'reconciling'
+                      ? 'communities.create.reconciling'
+                      : savingWithOwners()
+                        ? 'communities.create.savingWithOwners'
+                        : 'communities.create.saving'
+                  )
+                }}
+              </span>
+            </p>
+          }
+
+          <div class="form-footer-bar">
+            <button
+              type="button"
+              ibButton
+              variant="outline"
+              [disabled]="submissionLocked()"
+              (click)="goBackToStep1()"
+            >
+              <svg lucideArrowLeft [size]="15" aria-hidden="true" />
+              <span>{{ t('communities.actions.back') }}</span>
+            </button>
+
+            <div class="ib-actions">
+              @if (showCancel()) {
+                <button ibButton type="button" variant="ghost" [disabled]="saving()" (click)="cancel()">
+                  {{ t('communities.actions.cancel') }}
+                </button>
+              }
+
+              <button
+                ibButton
+                type="submit"
+                variant="primary"
+                [disabled]="saving() || store.hasAmbiguousCreateRetry()"
+                [loading]="saving()"
+              >
+                {{ t('communities.actions.save') }}
+              </button>
+            </div>
+          </div>
+        </form>
+      </div>
+    }
   </section>
+
+  @if (skipOwnersDialogOpen() && !login.sensitiveViewConcealed()) {
+    <ib-dialog
+      [open]="true"
+      size="sm"
+      [title]="t('communities.create.skipOwnersTitle')"
+      [closeLabel]="t('communities.actions.close')"
+      [dismissible]="true"
+      (closed)="closeSkipOwnersDialog()"
+    >
+      <div class="skip-dialog-copy">
+        <p class="skip-dialog-copy__question">{{ t('communities.create.skipOwnersQuestion') }}</p>
+        <p class="skip-dialog-copy__note">{{ t('communities.create.skipOwnersNote') }}</p>
+      </div>
+
+      <ng-container ibDialogFooter>
+        <button type="button" ibButton variant="outline" (click)="confirmAddLater()">
+          {{ t('communities.actions.addLater') }}
+        </button>
+        <button
+          type="button"
+          ibButton
+          variant="primary"
+          data-dialog-initial-focus
+          (click)="continueToOwnersFromDialog()"
+        >
+          {{ t('communities.actions.continue') }}
+        </button>
+      </ng-container>
+    </ib-dialog>
+  }
 </div>

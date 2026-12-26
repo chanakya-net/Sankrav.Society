@@ -7,6 +7,7 @@
     [closeLabel]="t('communities.actions.close')"
     [busy]="saving()"
     [dismissible]="!saving()"
+    [guardClose]="true"
     (closed)="requestCancel()"
   >
     <form id="rename-community-form" class="grid gap-4" novalidate (submit)="submit($event)">
@@ -51,7 +52,7 @@
         [disabled]="saving()"
         [loading]="saving()"
       >
-        {{ t('communities.actions.save') }}
+        {{ t('communities.actions.saveChanges') }}
       </button>
     </ng-container>
   </ib-dialog>

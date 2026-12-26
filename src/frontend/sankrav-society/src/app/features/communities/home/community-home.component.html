@@ -26,19 +26,35 @@
         />
       </div>
 
-      @if (store.canRename()) {
+      @if (store.canManageOwners() || store.canRename()) {
         <div class="ib-page-header__actions">
-          <button
-            type="button"
-            ibButton
-            variant="secondary"
-            size="sm"
-            [disabled]="isSaving()"
-            (click)="openRename()"
-          >
-            <svg lucidePencil [size]="15" aria-hidden="true" />
-            <span>{{ t('communities.actions.rename') }}</span>
-          </button>
+          @if (store.canManageOwners()) {
+            <button
+              type="button"
+              ibButton
+              variant="primary"
+              size="sm"
+              [disabled]="isSaving() || registerConcealed()"
+              (click)="openAddOwners()"
+            >
+              <svg lucideUserPlus [size]="15" aria-hidden="true" />
+              <span>{{ t('communities.actions.addOwners') }}</span>
+            </button>
+          }
+
+          @if (store.canRename()) {
+            <button
+              type="button"
+              ibButton
+              variant="secondary"
+              size="sm"
+              [disabled]="isSaving()"
+              (click)="openRename()"
+            >
+              <svg lucidePencil [size]="15" aria-hidden="true" />
+              <span>{{ t('communities.actions.rename') }}</span>
+            </button>
+          }
         </div>
       }
     </header>
@@ -69,6 +85,33 @@
               <dd>{{ t('communities.home.workspaceScopeValue') }}</dd>
             </div>
 
+            @if (store.canManageOwners()) {
+              <div class="summary-dl__item">
+                <dt>{{ t('communities.home.registeredFlatsLabel') }}</dt>
+                <dd class="ib-num">
+                  @if (registerConcealed()) {
+                    {{
+                      t(
+                        sessionShowRetry() || (!sessionConcealed() && store.ownersStatus() === 'error')
+                          ? 'communities.home.registeredFlatsUnavailable'
+                          : 'communities.home.registeredFlatsLoading'
+                      )
+                    }}
+                  } @else if (store.ownersStatus() === 'loading' && store.ownersCount() === 0) {
+                    {{ t('communities.home.registeredFlatsLoading') }}
+                  } @else if (store.ownersStatus() === 'error' && store.ownersCount() === 0) {
+                    {{ t('communities.home.registeredFlatsUnavailable') }}
+                  } @else if (store.ownersCount() === 0) {
+                    {{ t('communities.home.registeredFlatsZero') }}
+                  } @else if (store.ownersCount() === 1) {
+                    {{ t('communities.home.registeredFlatsOne') }}
+                  } @else {
+                    {{ t('communities.home.registeredFlatsMany', { count: store.ownersCount() }) }}
+                  }
+                </dd>
+              </div>
+            }
+
             @if (store.activeReference(); as ref) {
               <div class="summary-dl__item">
                 <dt>{{ t('communities.home.referenceFieldLabel') }}</dt>
@@ -91,6 +134,21 @@
         </div>
 
         <div class="home-actions">
+          @if (store.canManageOwners()) {
+            <button
+              type="button"
+              class="home-action-row"
+              [disabled]="isSaving() || registerConcealed()"
+              (click)="openAddOwners()"
+            >
+              <span class="home-action-row__copy">
+                <span class="home-action-row__title">{{ t('communities.home.addOwnersActionTitle') }}</span>
+                <span class="home-action-row__desc">{{ t('communities.home.addOwnersActionDesc') }}</span>
+              </span>
+              <svg lucideChevronRight [size]="16" class="home-action-row__arrow" aria-hidden="true" />
+            </button>
+          }
+
           @if (store.canRename()) {
             <button type="button" class="home-action-row" [disabled]="isSaving()" (click)="openRename()">
               <span class="home-action-row__copy">
@@ -120,8 +178,76 @@
       </section>
     </div>
 
-    @defer (when renameOpen()) {
-      @if (renameOpen()) {
+    @if (store.canManageOwners()) {
+      @if (sessionConcealed()) {
+        <section class="home-panel p-5" aria-labelledby="session-reverify-heading">
+          <h2 id="session-reverify-heading" class="ib-panel__title mb-3">
+            {{ t('communities.ownersRegister.title') }}
+          </h2>
+          @if (sessionShowRetry()) {
+            <ib-error-banner
+              [message]="t('communities.errors.sessionReverify')"
+              [retryLabel]="t('communities.actions.retry')"
+              (retry)="retrySession()"
+            />
+          } @else {
+            <div class="flex items-center gap-3 py-2" role="status" aria-live="polite">
+              <span class="ib-spinner" aria-hidden="true"></span>
+              <span>{{ t('communities.errors.sessionVerifying') }}</span>
+            </div>
+          }
+        </section>
+      } @else if (store.ownersReverifyRequired()) {
+        <section class="home-panel p-5" aria-labelledby="owners-reverify-heading">
+          <h2 id="owners-reverify-heading" class="ib-panel__title mb-3">
+            {{ t('communities.ownersRegister.title') }}
+          </h2>
+          @if (store.ownersStatus() === 'error') {
+            <ib-error-banner
+              [message]="t(store.ownersError() ?? 'communities.errors.ownersLoadUnavailable')"
+              [retryLabel]="t('communities.actions.retry')"
+              (retry)="retryOwners()"
+            />
+          } @else {
+            <div class="flex items-center gap-3 py-2" role="status" aria-live="polite">
+              <span class="ib-spinner" aria-hidden="true"></span>
+              <span>{{ t('communities.ownersRegister.loading') }}</span>
+            </div>
+          }
+        </section>
+      } @else {
+        <app-community-owners-register
+          [communityId]="current.id"
+          [initialQuery]="store.ownersQuery()"
+          [owners]="store.owners()"
+          [totalCount]="store.ownersTotalCount()"
+          [filteredCount]="store.ownersFilteredCount()"
+          [hasMore]="store.ownersNextCursor() !== null"
+          [loadingMore]="store.ownersLoadingMore()"
+          [status]="store.ownersStatus()"
+          [errorKey]="store.ownersError()"
+          [saving]="isSaving()"
+          (retry)="retryOwners()"
+          (addOwners)="openAddOwners()"
+          (searchChange)="onOwnersSearch($event)"
+          (loadMore)="onLoadMoreOwners()"
+        />
+      }
+    }
+
+    @defer (when addOwnersOpen() && store.canManageOwners()) {
+      @if (addOwnersOpen() && store.canManageOwners()) {
+        <app-community-add-owners-dialog
+          [communityId]="current.id"
+          [communityName]="current.name"
+          (dirtyChange)="addOwnersDirty.set($event)"
+          (closed)="closeAddOwners()"
+        />
+      }
+    }
+
+    @defer (when renameOpen() && store.canRename()) {
+      @if (renameOpen() && store.canRename()) {
         <app-community-rename-dialog
           [communityId]="current.id"
           [initialName]="current.name"

@@ -1,8 +1,8 @@
 <brn-dialog
   [state]="open() ? 'open' : 'closed'"
   [role]="role()"
-  [disableClose]="!dismissible() || busy()"
-  [closeOnOutsidePointerEvents]="dismissible() && !busy()"
+  [disableClose]="!dismissible() || busy() || guardClose()"
+  [closeOnOutsidePointerEvents]="dismissible() && !busy() && !guardClose()"
   [restoreFocus]="true"
   autoFocus="first-tabbable"
   (closed)="onDialogClosed()"

@@ -4,6 +4,7 @@ export interface AntiforgeryToken {
 
 export interface SocietySession {
   readonly authenticated: boolean;
+  readonly sessionTag: string;
 }
 
 export interface IdentityStart {
@@ -34,6 +35,33 @@ export interface CommunityDetail {
   readonly canRename: boolean;
 }
 
+export interface CommunityOwnerInput {
+  readonly unitNumber: string;
+  readonly ownerName: string;
+  readonly mobile: string;
+  readonly email: string | null;
+}
+
+export interface CommunityOwnerRecord {
+  readonly unitNumber: string;
+  readonly ownerName: string;
+  readonly mobile: string;
+  readonly email: string | null;
+}
+
+export interface CommunityOwnersPage {
+  readonly totalCount: number;
+  readonly filteredCount: number;
+  readonly items: readonly CommunityOwnerRecord[];
+  readonly nextCursor: string | null;
+}
+
+export interface ListCommunityOwnersQuery {
+  readonly limit?: number;
+  readonly after?: string | null;
+  readonly q?: string | null;
+}
+
 export interface CreateCommunityRequest {
   readonly name: string;
   readonly address: string;
@@ -42,6 +70,12 @@ export interface CreateCommunityRequest {
   readonly contactPhone: string;
   readonly contactEmail: string;
   readonly requestId: string;
+  readonly owners?: readonly CommunityOwnerInput[];
+}
+
+export interface AddCommunityOwnersRequest {
+  readonly requestId: string;
+  readonly owners: readonly CommunityOwnerInput[];
 }
 
 export interface RenameCommunityRequest {
@@ -51,4 +85,5 @@ export interface RenameCommunityRequest {
 
 export interface ApiErrorResponse {
   readonly code?: string;
+  readonly fields?: readonly string[];
 }

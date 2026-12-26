@@ -21,10 +21,11 @@ afterEach(() => {
 it('routes /app to onboarding for 0, home for 1, chooser for many, and shows Retry on outage', async () => {
   const empty = await setupCommunitiesTest({ list: vi.fn(() => of([])) });
   await empty.harness.navigateByUrl('/app');
-  await vi.waitFor(() => expect(empty.router.url).toBe('/app/communities/new'));
-  await empty.harness.fixture.whenStable();
-  empty.harness.detectChanges();
-  expect(empty.harness.routeNativeElement?.textContent).toContain('Create the whole apartment community here');
+  await vi.waitFor(() => {
+    empty.harness.detectChanges();
+    expect(empty.router.url).toBe('/app/communities/new');
+    expect(empty.harness.routeNativeElement?.textContent).toContain('Enter apartment details');
+  });
   expect(empty.harness.routeNativeElement?.textContent).not.toContain('Cancel');
   TestBed.resetTestingModule();
 
@@ -164,31 +165,38 @@ it('validates all six fields, focuses first invalid, and retries reconcile witho
   await harness.fixture.whenStable();
   harness.detectChanges();
   const root = harness.routeNativeElement as HTMLElement;
-  const submit = () => {
-    root.querySelector<HTMLButtonElement>('button[type="submit"]')?.click();
+  const finish = () => {
+    findButton(root, 'Finish')?.click();
     harness.detectChanges();
   };
 
-  submit();
+  finish();
   expect(document.activeElement?.id).toBe('create-community-name');
   setField(root, '#create-community-name', 'Sri Sai Avenue');
-  submit();
+  finish();
   expect(document.activeElement?.id).toBe('create-community-address');
   setField(root, '#create-community-address', 'Plot 12, Hyderabad');
-  submit();
+  finish();
   expect(document.activeElement?.id).toBe('create-community-state');
   setField(root, '#create-community-state', 'IN-TG', 'change');
-  submit();
+  finish();
   expect(document.activeElement?.id).toBe('create-community-pin');
   setField(root, '#create-community-pin', '500081');
-  submit();
+  finish();
   expect(document.activeElement?.id).toBe('create-community-phone');
   setField(root, '#create-community-phone', '9876543210');
-  submit();
+  finish();
   expect(document.activeElement?.id).toBe('create-community-email');
 
   setField(root, '#create-community-email', 'Office@SriSai.org');
-  submit();
+  finish();
+  await vi.waitFor(() => {
+    harness.detectChanges();
+    expect(findButton(document, 'I’ll add later')).toBeDefined();
+  });
+  expect(createMock).not.toHaveBeenCalled();
+
+  findButton(document, 'I’ll add later')?.click();
   await harness.fixture.whenStable();
   harness.detectChanges();
   expect(createMock).toHaveBeenCalledTimes(1);
@@ -224,7 +232,12 @@ it('confirms discarding unsaved create edits, blocks navigation while saving, an
   await harness.fixture.whenStable();
   expect(router.url).toBe('/app/communities/new');
 
-  root.querySelector<HTMLButtonElement>('button[type="submit"]')?.click();
+  findButton(root, 'Finish')?.click();
+  await vi.waitFor(() => {
+    harness.detectChanges();
+    expect(findButton(document, 'I’ll add later')).toBeDefined();
+  });
+  findButton(document, 'I’ll add later')?.click();
   harness.detectChanges();
   expect(await router.navigate(['/app/communities'])).toBe(false);
 

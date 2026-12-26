@@ -81,12 +81,16 @@ public sealed class LoginTests(LoginFixture fixture) : IClassFixture<LoginFixtur
         Assert.Contains("httponly", cookie, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("samesite=lax", cookie, StringComparison.OrdinalIgnoreCase);
         Assert.Equal(HttpStatusCode.Unauthorized, (await http.PostAsJsonAsync(Complete, Proof)).StatusCode);
-        Assert.Equal(HttpStatusCode.OK, (await http.GetAsync(Session)).StatusCode);
+        using var sessionResponse = await http.GetAsync(Session);
+        Assert.Equal(HttpStatusCode.OK, sessionResponse.StatusCode);
+        var sessionTag = (await sessionResponse.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("sessionTag").GetString();
+        Assert.False(string.IsNullOrEmpty(sessionTag));
         Status(true, 6);
         Assert.Equal(HttpStatusCode.ServiceUnavailable, (await http.GetAsync(Session)).StatusCode);
         Status(false);
         Assert.Equal(HttpStatusCode.Unauthorized, (await http.GetAsync(Session)).StatusCode);
         Status(true);
+        http.DefaultRequestHeaders.Add("X-Session-Tag", sessionTag);
         Assert.Equal(HttpStatusCode.NoContent, (await http.PostAsJsonAsync(LogoutUrl, new { })).StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, (await http.GetAsync(Session)).StatusCode);
         http.DefaultRequestHeaders.Add("Cookie", cookie.Split(';')[0]);
@@ -179,5 +183,40 @@ public sealed class LoginTests(LoginFixture fixture) : IClassFixture<LoginFixtur
         }
         await CsrfAsync(http);
         Assert.Equal(HttpStatusCode.NoContent, (await http.PostAsJsonAsync(LogoutUrl, new { })).StatusCode);
+    }
+
+    [Fact]
+    public async Task StaleSessionTagCannotRevokeReplacementSession()
+    {
+        using var http = CreateSut();
+        Status(true);
+        await StartAsync(http);
+        Assert.Equal(HttpStatusCode.NoContent, (await http.PostAsJsonAsync(Complete, Proof)).StatusCode);
+        var tagA = (await http.GetFromJsonAsync<JsonElement>(Session)).GetProperty("sessionTag").GetString();
+
+        await StartAsync(http);
+        Assert.Equal(HttpStatusCode.NoContent, (await http.PostAsJsonAsync(Complete, Proof)).StatusCode);
+        var tagB = (await http.GetFromJsonAsync<JsonElement>(Session)).GetProperty("sessionTag").GetString();
+        Assert.NotEqual(tagA, tagB);
+
+        await CsrfAsync(http);
+        http.DefaultRequestHeaders.Remove("X-Session-Tag");
+        using var missingTag = await http.PostAsJsonAsync(LogoutUrl, new { });
+        Assert.Equal(HttpStatusCode.Unauthorized, missingTag.StatusCode);
+        Assert.False(missingTag.Headers.Contains("Set-Cookie"));
+
+        http.DefaultRequestHeaders.Add("X-Session-Tag", tagA);
+        using var staleLogout = await http.PostAsJsonAsync(LogoutUrl, new { });
+        Assert.Equal(HttpStatusCode.Unauthorized, staleLogout.StatusCode);
+        Assert.False(staleLogout.Headers.Contains("Set-Cookie"));
+
+        using var stillActive = await http.GetAsync(Session);
+        Assert.Equal(HttpStatusCode.OK, stillActive.StatusCode);
+        Assert.Equal(tagB, (await stillActive.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("sessionTag").GetString());
+
+        http.DefaultRequestHeaders.Remove("X-Session-Tag");
+        http.DefaultRequestHeaders.Add("X-Session-Tag", tagB);
+        Assert.Equal(HttpStatusCode.NoContent, (await http.PostAsJsonAsync(LogoutUrl, new { })).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await http.GetAsync(Session)).StatusCode);
     }
 }

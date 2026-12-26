@@ -1,0 +1,118 @@
+<ng-container *transloco="let t">
+  <ib-dialog
+    [open]="true"
+    size="xl"
+    [title]="t('communities.owners.dialogTitle')"
+    [subtitle]="t('communities.owners.dialogSubtitle', { name: communityName() })"
+    [closeLabel]="t('communities.actions.close')"
+    [busy]="saving()"
+    [dismissible]="!saving()"
+    [guardClose]="true"
+    (closed)="requestCancel()"
+  >
+    @if (login.sensitiveViewConcealed()) {
+      @if (login.showReverifyRetry()) {
+        <ib-error-banner
+          [message]="t('communities.errors.sessionReverify')"
+          [retryLabel]="t('communities.actions.retry')"
+          (retry)="retrySession()"
+        />
+      } @else {
+        <div class="flex items-center gap-3 py-4" role="status" aria-live="polite">
+          <span class="ib-spinner" aria-hidden="true"></span>
+          <span>{{ t('communities.errors.sessionVerifying') }}</span>
+        </div>
+      }
+    } @else if (store.ownersReverifyRequired()) {
+      @if (store.ownersStatus() === 'error') {
+        <ib-error-banner
+          [message]="t(store.ownersError() ?? 'communities.errors.ownersLoadUnavailable')"
+          [retryLabel]="t('communities.actions.retry')"
+          (retry)="retryOwners()"
+        />
+      } @else {
+        <div class="flex items-center gap-3 py-4" role="status" aria-live="polite">
+          <span class="ib-spinner" aria-hidden="true"></span>
+          <span>{{ t('communities.ownersRegister.loading') }}</span>
+        </div>
+      }
+    } @else {
+      <form id="add-community-owners-form" class="grid gap-4" novalidate (submit)="submit($event)">
+      @if (store.addOwnersError(); as errorKey) {
+        @if (store.hasAmbiguousAddOwnersRetry()) {
+          <div class="ib-error-banner" role="alert">
+            <div class="grid gap-2">
+              <span>{{ t(errorKey) }}</span>
+              <div class="ib-actions">
+                <button
+                  type="button"
+                  ibButton
+                  variant="primary"
+                  size="sm"
+                  [disabled]="saving()"
+                  (click)="retryPending()"
+                >
+                  {{ t('communities.actions.retrySameSubmission') }}
+                </button>
+                <button
+                  type="button"
+                  ibButton
+                  variant="outline"
+                  size="sm"
+                  [disabled]="saving()"
+                  (click)="startFresh()"
+                >
+                  {{ t('communities.actions.startFresh') }}
+                </button>
+              </div>
+            </div>
+          </div>
+        } @else {
+          <ib-error-banner
+            [message]="t(errorKey)"
+            [retryLabel]="canSimpleRetryBanner() ? t('communities.actions.retry') : ''"
+            (retry)="submit()"
+          />
+        }
+      }
+
+      <app-owner-batch-editor
+        idPrefix="home-owners"
+        [rows]="rows()"
+        [rowErrors]="visibleRowErrors()"
+        [batchError]="batchError()"
+        [disabled]="locked()"
+        [initialFocusFirst]="true"
+        (rowsChange)="onRowsChange($event)"
+        (fieldTouched)="onFieldTouched($event)"
+        (fieldEdited)="onFieldEdited($event)"
+      />
+
+      @if (saving()) {
+        <p class="flex items-center gap-2 text-sm" role="status" aria-live="polite">
+          <span class="ib-spinner" aria-hidden="true"></span>
+          <span>{{ t('communities.owners.saving') }}</span>
+        </p>
+      }
+    </form>
+    }
+
+    <ng-container ibDialogFooter>
+      <button type="button" ibButton variant="outline" [disabled]="saving()" (click)="requestCancel()">
+        {{ t('communities.actions.cancel') }}
+      </button>
+      @if (!concealed()) {
+        <button
+          type="submit"
+          form="add-community-owners-form"
+          ibButton
+          variant="primary"
+          [disabled]="locked()"
+          [loading]="saving()"
+        >
+          {{ t('communities.actions.save') }}
+        </button>
+      }
+    </ng-container>
+  </ib-dialog>
+</ng-container>
