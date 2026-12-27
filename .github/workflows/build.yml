@@ -10,6 +10,9 @@ permissions:
 
 jobs:
   backend:
+    permissions:
+      contents: read
+      packages: read
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -21,7 +24,14 @@ jobs:
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73
         with:
           global-json-file: src/backend/global.json
-      - run: (cd ../../eng/identity && sha256sum -c SHA256SUMS)
+      - run: python3 ../../eng/test-bootstrap-packages.py
+      - name: Fetch and verify Identity packages
+        env:
+          GITHUB_TOKEN: >-
+            ${{ github.repository_owner == 'chanakya-net' &&
+            (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) &&
+            github.token || '' }}
+        run: python3 ../../eng/bootstrap-packages.py
       - run: ./generate-release.sh
       - run: dotnet build Sankrav.Society.slnx -c Release
       - run: dotnet test --solution Sankrav.Society.slnx -c Release --no-build

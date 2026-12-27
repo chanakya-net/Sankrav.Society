@@ -1,8 +1,9 @@
 # Society backend
 
-Run from src/backend to use the pinned SDK and test runner.
+Prepare the [Identity packages](../../../eng/identity-packages.md) with Python 3, then use the pinned SDK and test runner from src/backend.
 
 ```sh
+python3 ../../eng/bootstrap-packages.py
 dotnet build Sankrav.Society.slnx -c Release
 dotnet test --solution Sankrav.Society.slnx -c Release --no-build
 dotnet run --project sankrav-society/Sankrav.Society.Api --urls http://localhost:5080
@@ -23,7 +24,7 @@ dotnet build Sankrav.Society.slnx -c Release
 Regenerate after handler or model changes. The script restores the local EF tool and regenerates both Wolverine handlers and the EF compiled model. Generated code stays out of Git. The health probe exercises in-process dispatch.
 Register application validators through assembly scanning. No external message transport is configured.
 
-NuGet.Config maps the Sankrav Identity preview packages to eng/identity. Verify their SHA256SUMS before upgrading.
+NuGet.Config maps the pinned Sankrav Identity packages to the verified local feed in eng/identity.
 The package references provide the client libraries. Sign-in still requires application configuration.
 
 ## Society login

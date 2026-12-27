@@ -9,6 +9,7 @@ Install the SDK specified in [global.json](src/backend/global.json), Node from [
 and Bun from the [workspace manifest](src/frontend/package.json). Run each block in its own terminal from the repository root.
 
 ```sh
+python3 eng/bootstrap-packages.py
 cd src/backend
 dotnet run --project sankrav-society/Sankrav.Society.Api --urls http://localhost:5080
 ```
@@ -31,9 +32,10 @@ Open [the app](http://localhost:4200) and [the API health probe](http://localhos
 
 Use `src/docker` with a running local Sankrav Identity installation, its development CA in
 `~/.local/share/sankrav/identity`, and the Identity clients and receivers networks.
-Run the first command only once. It refuses to overwrite existing keys.
+Run `./prepare-local.sh` only once. It refuses to overwrite existing keys.
 
 ```sh
+python3 eng/bootstrap-packages.py
 cd src/docker
 ./prepare-local.sh
 docker compose build
