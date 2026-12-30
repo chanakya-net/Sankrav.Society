@@ -59,11 +59,12 @@
           <span class="sidebar-nav__heading px-2 py-1 text-xs font-semibold">{{ t('communities.shell.communitiesSection') }}</span>
         }
 
-        @if (activeHome(); as active) {
+        @if (openCommunity(); as active) {
           <a
-            class="sidebar-link flex w-full items-center gap-2 p-2 text-sm font-medium is-active"
+            class="sidebar-link flex w-full items-center gap-2 p-2 text-sm font-medium"
+            [class.is-active]="isHomeRoute()"
             [routerLink]="['/app/communities', active.id]"
-            aria-current="page"
+            [attr.aria-current]="isHomeRoute() ? 'page' : null"
             [attr.title]="sidebarCollapsed() ? t('communities.shell.communityHome') : null"
           >
             <svg lucideHouse [size]="17" class="sidebar-link__icon shrink-0" aria-hidden="true" />
@@ -129,6 +130,17 @@
                 [systemLabel]="t('system')"
               />
               <div class="ib-profile-divider" role="separator"></div>
+              @if (openCommunity(); as active) {
+                <a
+                  class="ib-profile-action"
+                  [routerLink]="['/app/communities', active.id, 'settings']"
+                  [attr.aria-current]="isSettingsRoute() ? 'page' : null"
+                  (click)="accountMenuOpen.set(false)"
+                >
+                  <svg lucideSettings [size]="16" aria-hidden="true" />
+                  <span>{{ t('communities.shell.communitySettings') }}</span>
+                </a>
+              }
               <button
                 type="button"
                 class="ib-profile-action-danger"
@@ -186,7 +198,7 @@
         </div>
 
         <div class="shell-header-controls flex min-w-0 shrink-0 items-center gap-2">
-          @if (activeHome(); as active) {
+          @if (openCommunity(); as active) {
             <app-community-switcher
               [currentId]="active.id"
               [currentName]="active.name"
@@ -334,11 +346,12 @@
           <div class="ib-profile-divider" role="separator"></div>
 
           <nav class="grid gap-1" [attr.aria-label]="t('communities.shell.navLabel')">
-            @if (activeHome(); as active) {
+            @if (openCommunity(); as active) {
               <a
-                class="sidebar-link flex w-full items-center gap-2 p-2 text-sm font-medium is-active"
+                class="sidebar-link flex w-full items-center gap-2 p-2 text-sm font-medium"
+                [class.is-active]="isHomeRoute()"
                 [routerLink]="['/app/communities', active.id]"
-                aria-current="page"
+                [attr.aria-current]="isHomeRoute() ? 'page' : null"
                 (click)="closeMobileDrawer()"
               >
                 <svg lucideHouse [size]="17" class="sidebar-link__icon shrink-0" aria-hidden="true" />
@@ -370,6 +383,17 @@
 
           <div class="ib-profile-divider" role="separator"></div>
 
+          @if (openCommunity(); as active) {
+            <a
+              class="ib-profile-action"
+              [routerLink]="['/app/communities', active.id, 'settings']"
+              [attr.aria-current]="isSettingsRoute() ? 'page' : null"
+              (click)="closeMobileDrawer()"
+            >
+              <svg lucideSettings [size]="16" aria-hidden="true" />
+              <span>{{ t('communities.shell.communitySettings') }}</span>
+            </a>
+          }
           <button
             type="button"
             class="ib-profile-action-danger"

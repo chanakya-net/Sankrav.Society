@@ -39,6 +39,12 @@ export const communitiesRoutes: Routes = [
               import('./create/community-create.component').then(m => m.CommunityCreateComponent),
           },
           {
+            path: ':id/settings',
+            canDeactivate: [confirmLeaveCommunityGuard],
+            loadComponent: () =>
+              import('./settings/community-settings.component').then(m => m.CommunitySettingsComponent),
+          },
+          {
             path: ':id',
             canDeactivate: [confirmLeaveCommunityGuard],
             loadComponent: () =>

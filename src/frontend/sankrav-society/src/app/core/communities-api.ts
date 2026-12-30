@@ -4,8 +4,11 @@ import type {
   CommunityOwnersPage,
   CommunitySummary,
   CreateCommunityRequest,
+  FillMaintenanceRequest,
   ListCommunityOwnersQuery,
+  MaintenanceFillResult,
   RenameCommunityRequest,
+  UnitMaintenance,
 } from '@sankrav.society/api';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
@@ -89,6 +92,20 @@ export class CommunitiesApi {
           headers,
         }),
       ),
+    );
+  }
+
+  fillMaintenance(id: string, request: FillMaintenanceRequest): Observable<MaintenanceFillResult> {
+    const url = `/api/communities/${encodeURIComponent(id)}/maintenance`;
+    return this.fetchWriteHeaders().pipe(
+      switchMap(headers => this.http.put<MaintenanceFillResult>(url, request, { headers })),
+    );
+  }
+
+  setUnitMaintenance(id: string, request: UnitMaintenance): Observable<UnitMaintenance> {
+    const url = `/api/communities/${encodeURIComponent(id)}/units/maintenance`;
+    return this.fetchWriteHeaders().pipe(
+      switchMap(headers => this.http.put<UnitMaintenance>(url, request, { headers })),
     );
   }
 

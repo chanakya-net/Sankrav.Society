@@ -1,0 +1,139 @@
+<div *transloco="let t" class="grid min-w-0 grid-cols-1 gap-5">
+  <header class="ib-page-header mb-0">
+    <div class="ib-page-header__copy grid min-w-0 grid-cols-1 gap-1.5">
+      <h1 class="ib-page-title min-w-0" data-route-heading tabindex="-1">{{ t('communities.settings.title') }}</h1>
+    </div>
+  </header>
+
+  @if (store.detailStatus() === 'loading') {
+    <section class="settings-panel p-5">
+      <div class="flex items-center gap-3 py-2" role="status" aria-live="polite">
+        <span class="ib-spinner" aria-hidden="true"></span>
+        <span>{{ t('communities.home.loading') }}</span>
+      </div>
+    </section>
+  } @else if (store.detailStatus() === 'error') {
+    <section class="settings-panel p-5">
+      <ib-error-banner
+        [message]="t(store.detailError() ?? 'communities.errors.detailUnavailable')"
+        [retryLabel]="t('communities.actions.retry')"
+        (retry)="page.retryDetail()"
+      />
+    </section>
+  } @else if (detail(); as current) {
+    <div class="settings-grid" [class.settings-grid--single]="!store.canRename()">
+      <section class="settings-panel" aria-labelledby="workspace-overview-heading">
+        <div class="settings-panel__head">
+          <h2 id="workspace-overview-heading" class="ib-panel__title">{{ t('communities.settings.workspaceTitle') }}</h2>
+          <ib-tag tone="success" [dot]="true">{{ t('communities.settings.activeInTab') }}</ib-tag>
+        </div>
+
+        <div class="settings-panel__body">
+          <dl class="summary-dl">
+            <div class="summary-dl__item summary-dl__item--wide">
+              <dt>{{ t('communities.settings.displayNameLabel') }}</dt>
+              <dd>{{ current.name }}</dd>
+            </div>
+
+            <div class="summary-dl__item">
+              <dt>{{ t('communities.home.rolesLabel') }}</dt>
+              <dd>
+                <app-community-role-tags [roles]="current.roles" />
+              </dd>
+            </div>
+
+            <div class="summary-dl__item">
+              <dt>{{ t('communities.settings.workspaceScopeLabel') }}</dt>
+              <dd>{{ t('communities.settings.workspaceScopeValue') }}</dd>
+            </div>
+
+            @if (store.canManageOwners()) {
+              <div class="summary-dl__item">
+                <dt>{{ t('communities.settings.flatsLabel') }}</dt>
+                <dd class="ib-num">{{ t(flatsSummaryKey(), { count: store.ownersCount() }) }}</dd>
+              </div>
+            }
+
+            @if (store.activeReference(); as ref) {
+              <div class="summary-dl__item">
+                <dt>{{ t('communities.settings.referenceLabel') }}</dt>
+                <dd class="ib-num">{{ t('communities.home.referenceLabel', { ref }) }}</dd>
+              </div>
+            }
+          </dl>
+
+          @if (sessionConcealed()) {
+            <app-session-check-notice />
+          } @else if (store.canManageOwners() && store.ownersStatus() === 'error') {
+            <ib-error-banner
+              class="mt-4 block"
+              [message]="t(store.ownersError() ?? 'communities.errors.ownersLoadUnavailable')"
+              [retryLabel]="t('communities.actions.retry')"
+              (retry)="store.retryOwners()"
+            />
+          }
+
+          <div class="settings-divider" role="separator"></div>
+
+          <p class="settings-note text-sm leading-relaxed">
+            {{ t(store.canRename() ? 'communities.settings.adminHint' : 'communities.home.memberNote') }}
+          </p>
+        </div>
+      </section>
+
+      @if (store.canRename()) {
+        <section class="settings-panel" aria-labelledby="manage-community-heading">
+          <div class="settings-panel__head">
+            <h2 id="manage-community-heading" class="ib-panel__title">{{ t('communities.settings.manageTitle') }}</h2>
+          </div>
+
+          @if (store.canManageOwners()) {
+            <button
+              type="button"
+              class="settings-action"
+              [disabled]="saving() || store.registerConcealed()"
+              (click)="openAddOwners()"
+            >
+              <span class="settings-action__copy">
+                <span class="settings-action__title">{{ t('communities.actions.addOwners') }}</span>
+                <span class="settings-action__desc">{{ t('communities.settings.addOwnersDesc') }}</span>
+              </span>
+              <svg lucideChevronRight [size]="16" class="settings-action__arrow" aria-hidden="true" />
+            </button>
+          }
+
+          <button type="button" class="settings-action" [disabled]="saving()" (click)="openRename()">
+            <span class="settings-action__copy">
+              <span class="settings-action__title">{{ t('communities.actions.rename') }}</span>
+              <span class="settings-action__desc">{{ t('communities.settings.renameDesc') }}</span>
+            </span>
+            <svg lucideChevronRight [size]="16" class="settings-action__arrow" aria-hidden="true" />
+          </button>
+        </section>
+      }
+    </div>
+
+    @defer (when addOwnersOpen() && store.canManageOwners()) {
+      @if (addOwnersOpen() && store.canManageOwners()) {
+        <app-community-add-owners-dialog
+          [communityId]="current.id"
+          [communityName]="current.name"
+          (dirtyChange)="addOwnersDirty.set($event)"
+          (closed)="closeAddOwners()"
+        />
+      }
+    }
+
+    @defer (when renameOpen() && store.canRename()) {
+      @if (renameOpen() && store.canRename()) {
+        <app-community-rename-dialog
+          [communityId]="current.id"
+          [initialName]="current.name"
+          [initialVersion]="current.version"
+          (dirtyChange)="renameDirty.set($event)"
+          (closed)="closeRename()"
+        />
+      }
+    }
+  }
+</div>

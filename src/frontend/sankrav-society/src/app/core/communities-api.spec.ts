@@ -16,10 +16,11 @@ function setup() {
   const get = vi.fn();
   const post = vi.fn();
   const patch = vi.fn();
+  const put = vi.fn();
   TestBed.configureTestingModule({
-    providers: [...appConfig.providers, { provide: HttpClient, useValue: { get, post, patch } }],
+    providers: [...appConfig.providers, { provide: HttpClient, useValue: { get, post, patch, put } }],
   });
-  return { api: TestBed.inject(CommunitiesApi), login: TestBed.inject(Login), get, post, patch };
+  return { api: TestBed.inject(CommunitiesApi), login: TestBed.inject(Login), get, post, patch, put };
 }
 
 it('lists communities, loads encoded detail, and loads paged community owners with query params', async () => {
@@ -37,7 +38,7 @@ it('lists communities, loads encoded detail, and loads paged community owners wi
   const ownersResponse: CommunityOwnersPage = {
     totalCount: 2,
     filteredCount: 1,
-    items: [{ unitNumber: 'A-101', ownerName: 'Ananya Rao', mobile: '+919876543210', email: null }],
+    items: [{ unitNumber: 'A-101', ownerName: 'Ananya Rao', mobile: '+919876543210', email: null, monthlyMaintenance: null }],
     nextCursor: 'A-101',
   };
   get
@@ -64,6 +65,24 @@ it('lists communities, loads encoded detail, and loads paged community owners wi
   expect(params.get('limit')).toBe('25');
   expect(params.get('after')).toBe('A-100');
   expect(params.get('q')).toBe('rao');
+});
+
+it('sends maintenance writes with antiforgery headers and keeps flat numbers out of the URL', async () => {
+  const { api, get, put } = setup();
+  get.mockReturnValue(of({ token: 'csrf-123' }));
+  const headers = { 'X-CSRF': 'csrf-123' };
+  const result = { filledCount: 1, keptCount: 1, kept: [{ unitNumber: 'B/2', amount: 3500 }] };
+  put.mockReturnValueOnce(of(result)).mockReturnValueOnce(of({ unitNumber: 'B/2', amount: null }));
+
+  expect(await firstValueFrom(api.fillMaintenance('c1/a', { amount: 2500 }))).toEqual(result);
+  expect(put).toHaveBeenLastCalledWith('/api/communities/c1%2Fa/maintenance', { amount: 2500 }, { headers });
+
+  await firstValueFrom(api.setUnitMaintenance('c1/a', { unitNumber: 'B/2', amount: null }));
+  expect(put).toHaveBeenLastCalledWith(
+    '/api/communities/c1%2Fa/units/maintenance',
+    { unitNumber: 'B/2', amount: null },
+    { headers },
+  );
 });
 
 it('sends X-CSRF and X-Session-Tag on writes and wraps CSRF fetch errors', async () => {

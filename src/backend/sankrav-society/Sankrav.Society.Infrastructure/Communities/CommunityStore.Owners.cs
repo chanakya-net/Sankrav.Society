@@ -12,7 +12,8 @@ public sealed partial class CommunityStore
         string? UnitNumber,
         string? OwnerName,
         string? Mobile,
-        string? Email);
+        string? Email,
+        decimal? MonthlyMaintenance);
 
     private static string EscapeLike(string value) =>
         value.Replace(@"\", @"\\", StringComparison.Ordinal)
@@ -32,14 +33,14 @@ public sealed partial class CommunityStore
         var hasMore = valid.Length > limit;
         var slice = hasMore ? valid[..limit] : valid;
         var items = slice
-            .Select(r => new CommunityOwnerRecord(r.UnitNumber!, r.OwnerName!, r.Mobile!, r.Email))
+            .Select(r => new CommunityOwnerRecord(r.UnitNumber!, r.OwnerName!, r.Mobile!, r.Email, r.MonthlyMaintenance))
             .ToArray();
         return new CommunityOwnersPage(totalCount, filteredCount, items, hasMore ? slice[^1].UnitKey : null);
     }
 
     public async Task<CommunityOwnersPage> ListOwnersPageAsync(int limit, string? after, string? query, CancellationToken ct)
     {
-        var take = limit + 1;
+        var take = limit == 0 ? 0 : limit + 1;
         if (!string.IsNullOrWhiteSpace(query))
         {
             return await ListFilteredOwnersPageAsync(limit, take, after, query, ct);
@@ -50,7 +51,7 @@ public sealed partial class CommunityStore
                 SELECT count(*)::int AS total_count FROM society.units WHERE community = society.target_id()
             ),
             page_units AS MATERIALIZED (
-                SELECT u.community, u.unit_key, u.number
+                SELECT u.community, u.unit_key, u.number, u.monthly_maintenance
                 FROM society.units u
                 WHERE u.community = society.target_id()
                   AND ({after}::text IS NULL OR u.unit_key > {after})
@@ -58,7 +59,7 @@ public sealed partial class CommunityStore
                 LIMIT {take}
             ),
             page_rows AS (
-                SELECT p.unit_key, p.number, o.name, o.mobile, o.email
+                SELECT p.unit_key, p.number, o.name, o.mobile, o.email, p.monthly_maintenance
                 FROM page_units p
                 JOIN society.ownerships x ON x.community = p.community AND x.unit_key = p.unit_key
                 JOIN society.owners o ON o.community = x.community AND o.id = x.owner
@@ -70,7 +71,8 @@ public sealed partial class CommunityStore
                 r.number AS "UnitNumber",
                 r.name AS "OwnerName",
                 r.mobile AS "Mobile",
-                r.email AS "Email"
+                r.email AS "Email",
+                r.monthly_maintenance AS "MonthlyMaintenance"
             FROM totals t
             LEFT JOIN page_rows r ON true
             ORDER BY r.unit_key NULLS LAST
@@ -90,13 +92,13 @@ public sealed partial class CommunityStore
         var phonePattern = compact.Length > 0 ? "%" + EscapeLike(compact) + "%" : null;
         var rows = await db.Database.SqlQuery<PagedOwnerRow>($"""
             WITH unit_links AS MATERIALIZED (
-                SELECT u.community, u.unit_key, u.number, x.owner
+                SELECT u.community, u.unit_key, u.number, u.monthly_maintenance, x.owner
                 FROM society.units u
                 JOIN society.ownerships x ON x.community = u.community AND x.unit_key = u.unit_key
                 WHERE u.community = society.target_id()
             ),
             matched AS MATERIALIZED (
-                SELECT u.unit_key, u.number, o.name, o.mobile, o.email
+                SELECT u.unit_key, u.number, o.name, o.mobile, o.email, u.monthly_maintenance
                 FROM unit_links u
                 JOIN society.owners o ON o.community = u.community AND o.id = u.owner
                 WHERE u.number ILIKE {pattern} ESCAPE '\'
@@ -111,7 +113,7 @@ public sealed partial class CommunityStore
                     (SELECT count(*)::int FROM matched) AS filtered_count
             ),
             page_rows AS (
-                SELECT m.unit_key, m.number, m.name, m.mobile, m.email
+                SELECT m.unit_key, m.number, m.name, m.mobile, m.email, m.monthly_maintenance
                 FROM matched m
                 WHERE {after}::text IS NULL OR m.unit_key > {after}
                 ORDER BY m.unit_key
@@ -124,7 +126,8 @@ public sealed partial class CommunityStore
                 r.number AS "UnitNumber",
                 r.name AS "OwnerName",
                 r.mobile AS "Mobile",
-                r.email AS "Email"
+                r.email AS "Email",
+                r.monthly_maintenance AS "MonthlyMaintenance"
             FROM counts c
             LEFT JOIN page_rows r ON true
             ORDER BY r.unit_key NULLS LAST

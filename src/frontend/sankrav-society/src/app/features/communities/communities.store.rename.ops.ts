@@ -10,6 +10,7 @@ import {
 } from './communities.errors';
 import {
   CLEARED_ADD_OWNERS_STATE,
+  CLEARED_MAINTENANCE_STATE,
   CLEARED_RENAME_STATE,
   clearedOwnersListState,
   invalidateInFlightList,
@@ -164,6 +165,7 @@ function applyRenameConflictRefresh(
       ...clearedOwnersListState(current),
       ...CLEARED_ADD_OWNERS_STATE,
       ...CLEARED_RENAME_STATE,
+      ...CLEARED_MAINTENANCE_STATE,
       notice: { kind: 'permissionsChanged' },
     });
     payload.onComplete?.();

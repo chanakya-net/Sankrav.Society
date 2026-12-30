@@ -66,6 +66,19 @@ public sealed class ListCommunityOwnersTests
     }
 
     [Theory]
+    [InlineData(0, 0)]
+    [InlineData(-1, 25)]
+    public async Task ZeroLimitAsksForCountsOnlyAndNegativeUsesTheDefault(int requested, int expected)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var query = new ListCommunityOwners("session", Guid.NewGuid(), requested);
+        var store = CreateSut(query, ct);
+        store.FindAsync(query.Id, ct).Returns(new Community(query.Id, "Park", [Community.Administrator], 1));
+        await ListCommunityOwnersHandler.Handle(query, store, ct);
+        await store.Received(1).ListOwnersPageAsync(expected, null, null, ct);
+    }
+
+    [Theory]
     [InlineData(null)]
     [InlineData("rao")]
     public async Task RejectsControlOrOverlengthCursorAndAcceptsBoundaryCursor(string? search)

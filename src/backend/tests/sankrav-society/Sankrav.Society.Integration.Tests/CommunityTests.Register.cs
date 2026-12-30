@@ -22,7 +22,7 @@ public sealed partial class CommunityTests
         Assert.Equal(1, firstPage.TotalCount);
         Assert.Equal(1, firstPage.FilteredCount);
         Assert.Null(firstPage.NextCursor);
-        Assert.Equal(new CommunityOwnerRecord("B-02", "Rao", "+919876543210", null), Assert.Single(firstPage.Items));
+        Assert.Equal(new CommunityOwnerRecord("B-02", "Rao", "+919876543210", null, null), Assert.Single(firstPage.Items));
 
         var extra = new OwnerRow(" a-01 ", " Dev ", "9876543211", " dev@example.org ");
         var batch = new AddOwnersRequest(Guid.NewGuid(), [extra, First with { UnitNumber = "001" }, First with { UnitNumber = "A01" }]);
@@ -48,6 +48,14 @@ public sealed partial class CommunityTests
         Assert.Equal(4, page2.TotalCount);
         Assert.Null(page2.NextCursor);
         Assert.Equal(["A01", "B-02"], page2.Items.Select(row => row.UnitNumber));
+
+        foreach (var search in new[] { "", "&q=a" })
+        {
+            var counts = await admin.GetFromJsonAsync<CommunityOwnersPage>($"{path}?limit=0{search}");
+            Assert.Equal(4, counts!.TotalCount);
+            Assert.Empty(counts.Items);
+            Assert.Null(counts.NextCursor);
+        }
 
         var phoneMatch = await admin.GetFromJsonAsync<CommunityOwnersPage>($"{path}?q={Uri.EscapeDataString("98765 43211")}");
         Assert.NotNull(phoneMatch);

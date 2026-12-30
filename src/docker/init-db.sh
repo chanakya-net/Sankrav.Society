@@ -14,4 +14,6 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA society_login TO so
 \i /migrations/003_owners_grants.sql
 \i /migrations/004_owners_rls_plan.sql
 \i /migrations/005_owners_unit_key_collation.sql
+\i /migrations/006_maintenance.sql
+\i /migrations/006_maintenance_grants.sql
 SQL

@@ -4,6 +4,7 @@ import type {
   CommunityOwnerRecord,
   CommunitySummary,
   CreateCommunityRequest,
+  MaintenanceFillResult,
 } from '@sankrav.society/api';
 import type { CreateFieldName, OwnerFieldServerError } from './communities.errors';
 
@@ -23,6 +24,7 @@ export type CommunityNotice =
   | { readonly kind: 'created'; readonly name: string; readonly ownersCount: number }
   | { readonly kind: 'ownersAdded'; readonly name: string; readonly count: number }
   | { readonly kind: 'renamed'; readonly name: string }
+  | { readonly kind: 'maintenanceSaved'; readonly unitNumber: string }
   | null;
 
 export interface RenameConflict {
@@ -79,6 +81,41 @@ export interface RenameCommunityPayload {
   readonly onComplete?: () => void;
 }
 
+export interface FillMaintenancePayload {
+  readonly communityId: string;
+  readonly amount: number;
+  readonly onComplete?: () => void;
+}
+
+export interface SetUnitMaintenancePayload {
+  readonly communityId: string;
+  readonly unitNumber: string;
+  readonly amount: number | null;
+  /** The amount shown when editing began. The row itself may have left the loaded pages by the time of saving. */
+  readonly previousAmount: number | null;
+  readonly onComplete?: () => void;
+}
+
+/** The last fill, kept until dismissed so the flats it did not overwrite can be found. */
+export interface MaintenanceReview extends MaintenanceFillResult {
+  readonly amount: number;
+  readonly editedUnits: readonly string[];
+}
+
+/** After a fill every flat has an amount, so one that still differs was not overwritten unless edited since. */
+export function isKeptFlat(
+  review: MaintenanceReview | null,
+  row: Pick<CommunityOwnerRecord, 'unitNumber' | 'monthlyMaintenance'>,
+): boolean {
+  return (
+    review !== null &&
+    review.keptCount > 0 &&
+    row.monthlyMaintenance !== null &&
+    row.monthlyMaintenance !== review.amount &&
+    !review.editedUnits.includes(row.unitNumber)
+  );
+}
+
 export interface CommunitiesState {
   readonly sessionEpoch: number;
   readonly items: readonly CommunitySummary[];
@@ -94,6 +131,8 @@ export interface CommunitiesState {
   readonly detailGeneration: number;
   readonly accessGeneration: number;
   readonly accessSuspendedForId: string | null;
+  /** Pages that show no residents ask for the count alone. */
+  readonly registerView: 'rows' | 'count';
   readonly owners: readonly CommunityOwnerRecord[];
   readonly ownersTotalCount: number;
   readonly ownersFilteredCount: number;
@@ -119,6 +158,9 @@ export interface CommunitiesState {
   readonly renameError: string | null;
   readonly renameConflict: RenameConflict | null;
   readonly renameTargetId: string | null;
+  readonly maintenanceStatus: 'idle' | 'submitting' | 'error';
+  readonly maintenanceError: string | null;
+  readonly maintenanceReview: MaintenanceReview | null;
   readonly notice: CommunityNotice;
 }
 
@@ -137,6 +179,7 @@ export const INITIAL_COMMUNITIES_STATE: CommunitiesState = {
   detailGeneration: 0,
   accessGeneration: 0,
   accessSuspendedForId: null,
+  registerView: 'rows',
   owners: [],
   ownersTotalCount: 0,
   ownersFilteredCount: 0,
@@ -162,6 +205,9 @@ export const INITIAL_COMMUNITIES_STATE: CommunitiesState = {
   renameError: null,
   renameConflict: null,
   renameTargetId: null,
+  maintenanceStatus: 'idle',
+  maintenanceError: null,
+  maintenanceReview: null,
   notice: null,
 };
 
@@ -186,6 +232,11 @@ export const CLEARED_RENAME_STATE: Pick<
   renameTargetId: null,
 };
 
+export const CLEARED_MAINTENANCE_STATE: Pick<CommunitiesState, 'maintenanceStatus' | 'maintenanceError'> = {
+  maintenanceStatus: 'idle',
+  maintenanceError: null,
+};
+
 export function clearedOwnersListState(
   current: CommunitiesState,
 ): Pick<
@@ -201,6 +252,8 @@ export function clearedOwnersListState(
   | 'ownersError'
   | 'ownersGeneration'
   | 'ownersTargetId'
+  | 'maintenanceReview'
+  | 'notice'
 > {
   return {
     owners: [],
@@ -214,6 +267,9 @@ export function clearedOwnersListState(
     ownersError: null,
     ownersGeneration: current.ownersGeneration + 1,
     ownersTargetId: null,
+    maintenanceReview: null,
+    // This notice names a flat, so it must not outlive the register it describes.
+    notice: current.notice?.kind === 'maintenanceSaved' ? null : current.notice,
   };
 }
 

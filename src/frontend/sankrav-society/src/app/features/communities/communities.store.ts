@@ -9,6 +9,7 @@ import { Login } from '../../core/login';
 import { findDuplicateNameKeys, normalizeNameKey, shortCommunityRef } from './communities.errors';
 import {
   CLEARED_ADD_OWNERS_STATE,
+  CLEARED_MAINTENANCE_STATE,
   CLEARED_RENAME_STATE,
   INITIAL_COMMUNITIES_STATE,
   type AddOwnersPayload,
@@ -25,6 +26,7 @@ import {
   type CommunitiesStoreRuntime,
   type DeniedRefreshRequest,
 } from './communities.store.ops';
+import { createMaintenanceMethods } from './communities.store.maintenance.ops';
 import { runAddOwners, runDeniedDetailRefresh, runLoadOwners } from './communities.store.owners.ops';
 import { runRenameCommunity } from './communities.store.rename.ops';
 
@@ -46,6 +48,7 @@ function createStoreSubjects() {
     ownersCancel: new Subject<void>(),
     addOwnersCancel: new Subject<void>(),
     renameCancel: new Subject<void>(),
+    maintenanceCancel: new Subject<void>(),
   };
 }
 
@@ -87,7 +90,7 @@ function createDeferredExpiryHandler(
 
 export const CommunitiesStore = signalStore(
   withState<CommunitiesState>(INITIAL_COMMUNITIES_STATE),
-  withComputed(store => {
+  withComputed((store, login = inject(Login)) => {
     const duplicateNames = computed(() => findDuplicateNameKeys(store.items()));
     return {
       duplicateNames,
@@ -105,12 +108,15 @@ export const CommunitiesStore = signalStore(
           store.accessSuspendedForId() !== store.activeId(),
       ),
       ownersCount: computed(() => store.ownersTotalCount()),
+      /** True while the session or administrator access is being re-verified, so resident details stay hidden. */
+      registerConcealed: computed(() => login.sensitiveViewConcealed() || store.ownersReverifyRequired()),
       isBusyWriting: computed(
         () =>
           store.createStatus() === 'submitting' ||
           store.createStatus() === 'reconciling' ||
           store.addOwnersStatus() === 'submitting' ||
-          store.renameStatus() === 'submitting',
+          store.renameStatus() === 'submitting' ||
+          store.maintenanceStatus() === 'submitting',
       ),
       needsCreateReconcileRetry: computed(
         () => store.createStatus() === 'error' && store.pendingCreate()?.createdCommunityId != null,
@@ -138,7 +144,8 @@ export const CommunitiesStore = signalStore(
     const subjects = createStoreSubjects();
     const resetState = () => {
       skipNextListRefresh = false;
-      patchState(store, { ...INITIAL_COMMUNITIES_STATE, sessionEpoch: store.sessionEpoch() + 1 });
+      const { sessionEpoch, registerView } = getState(store);
+      patchState(store, { ...INITIAL_COMMUNITIES_STATE, sessionEpoch: sessionEpoch + 1, registerView });
     };
     const handleExpired = createDeferredExpiryHandler(login, () => reset(), inject(DestroyRef));
     const runtime: CommunitiesStoreRuntime = {
@@ -157,6 +164,7 @@ export const CommunitiesStore = signalStore(
       cancelOwners: () => loadOwners(null),
       cancelAddOwners: () => subjects.addOwnersCancel.next(),
       cancelRename: () => subjects.renameCancel.next(),
+      cancelMaintenance: () => subjects.maintenanceCancel.next(),
       markSkipNextListRefresh: () => { skipNextListRefresh = true; },
     };
     const loadList = rxMethod<boolean | void>(
@@ -197,6 +205,7 @@ export const CommunitiesStore = signalStore(
       createCommunity,
       addOwners,
       renameCommunity,
+      ...createMaintenanceMethods(runtime, merge(subjects.reset, subjects.leaveHome, subjects.maintenanceCancel)),
       markSkipNextListRefresh: () => {
         skipNextListRefresh = true;
       },
@@ -267,6 +276,13 @@ export const CommunitiesStore = signalStore(
         store.loadOwners({ communityId: id, query });
       }
     },
+    showRegisterAs: (registerView: CommunitiesState['registerView']) => patchState(store, { registerView }),
+    retryOwners: () => {
+      const id = store.activeDetail()?.id;
+      if (id && store.canManageOwners()) {
+        store.loadOwners({ communityId: id, query: store.ownersQuery(), reverify: store.ownersReverifyRequired() });
+      }
+    },
     loadMoreOwners: () => {
       const id = store.activeDetail()?.id;
       const cursor = store.ownersNextCursor();
@@ -290,6 +306,8 @@ export const CommunitiesStore = signalStore(
     clearCreateState: () => patchState(store, CLEARED_CREATE_STATE),
     clearAddOwnersState: () => patchState(store, CLEARED_ADD_OWNERS_STATE),
     clearRenameState: () => patchState(store, CLEARED_RENAME_STATE),
+    clearMaintenanceState: () => patchState(store, CLEARED_MAINTENANCE_STATE),
+    dismissMaintenanceReview: () => patchState(store, { maintenanceReview: null }),
     ensureListLoaded: () => {
       if (store.listStatus() === 'idle' || (!store.hasLoadedList() && store.listStatus() !== 'loading')) {
         store.loadList();

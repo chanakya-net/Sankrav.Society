@@ -40,6 +40,7 @@ const OWNERS: readonly CommunityOwnerInput[] = [
   { unitNumber: 'A-101', ownerName: 'Ananya Rao', mobile: '+919876543210', email: null },
   { unitNumber: 'B-204', ownerName: 'Ravi Kumar', mobile: '+919876543211', email: 'ravi@example.com' },
 ];
+const REGISTERED = OWNERS.map(owner => ({ ...owner, monthlyMaintenance: null }));
 
 const BASE_FIELDS: CreateCommunityFields = {
   name: 'Sri Sai Avenue',
@@ -286,21 +287,16 @@ it('handles CsrfTokenFetchError on writes, denied refresh still-admin, append de
   expect(store.ownersStatus()).toBe('error');
 
   api.listOwners.mockReturnValueOnce(
-    of({ totalCount: 2, filteredCount: 2, items: [OWNERS[0]], nextCursor: 'A-101' }),
+    of({ totalCount: 2, filteredCount: 2, items: [REGISTERED[0]], nextCursor: 'A-101' }),
   );
   store.loadOwners({ communityId: COMM_A.id });
   api.listOwners.mockReturnValueOnce(
-    of({ totalCount: 2, filteredCount: 2, items: OWNERS, nextCursor: null }),
+    of({ totalCount: 2, filteredCount: 2, items: REGISTERED, nextCursor: null }),
   );
   store.loadMoreOwners();
   expect(store.owners()).toHaveLength(2);
 
-  const slowErr = new Subject<{
-    totalCount: number;
-    filteredCount: number;
-    items: readonly CommunityOwnerInput[];
-    nextCursor: string | null;
-  }>();
+  const slowErr = new Subject<CommunityOwnersPage>();
   api.listOwners.mockReturnValueOnce(slowErr.asObservable());
   store.loadOwners({ communityId: COMM_A.id });
   store.reset();

@@ -277,7 +277,7 @@ it('saves owners from Community Home with 409/503 recovery, Escape confirm, and 
   const createMock = vi.fn();
 
   const { harness, router } = await setupCommunitiesTest({ addOwners: addOwnersMock, create: createMock });
-  await harness.navigateByUrl(`/app/communities/${ID_A}`);
+  await harness.navigateByUrl(`/app/communities/${ID_A}/settings`);
   await harness.fixture.whenStable();
   harness.detectChanges();
   const root = harness.routeNativeElement as HTMLElement;
@@ -291,10 +291,7 @@ it('saves owners from Community Home with 409/503 recovery, Escape confirm, and 
     expect(document.querySelector('#add-community-owners-form')).toBeNull();
   });
 
-  const addOwnersRow = Array.from(root.querySelectorAll<HTMLButtonElement>('.home-action-row')).find(btn =>
-    btn.textContent?.includes('Add owners'),
-  );
-  addOwnersRow?.click();
+  findButton(root, 'Add owners')?.click();
   await vi.waitFor(() => expect(document.querySelector('#add-community-owners-form')).not.toBeNull());
   harness.detectChanges();
 
@@ -348,7 +345,7 @@ it('covers Add owners empty validation, CSRF retry, Start fresh, and route CanDe
     .mockReturnValueOnce(of(DETAIL_A));
 
   const { harness, router } = await setupCommunitiesTest({ addOwners: addOwnersMock });
-  await harness.navigateByUrl(`/app/communities/${ID_A}`);
+  await harness.navigateByUrl(`/app/communities/${ID_A}/settings`);
   await harness.fixture.whenStable();
   harness.detectChanges();
   const root = harness.routeNativeElement as HTMLElement;

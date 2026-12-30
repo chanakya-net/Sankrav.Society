@@ -33,15 +33,28 @@ route-scoped NgRx SignalStore (`CommunitiesStore`) driven by `rxMethod` and RxJS
 - `POST /api/communities` submits apartment details and any normalized owner batch in one request using a
   payload fingerprint that includes normalized rows. Ambiguous transport failures preserve the pending
   request ID and require explicit retry of the same submission or starting fresh.
+- Community home (`/app/communities/:id`) holds only the register. Community settings
+  (`/app/communities/:id/settings`) holds the workspace summary for every member, plus **Add owners** and
+  **Rename community** for administrators. It opens from the account menu, or the mobile menu, while a community
+  is open. Both pages load and leave the community through `connectCommunityPage`, which closes their dialogs
+  when the community, session or access changes. Settings shows only the number of flats, so it reads the register with
+  `limit=0` and receives no resident rows.
 - Administrator later-entry **Add owners** (`POST /api/communities/{id}/owners`) loads lazily (`@defer`)
-  from `/app/communities/:id`, reuses the owner batch editor, stays strictly scoped to the selected
+  from community settings, reuses the owner batch editor, stays strictly scoped to the selected
   community (ignoring late results after switching), maps indexed `400 Community.InvalidOwners` and
   `409 Community.UnitExists` field errors back to stable row IDs, and recovers from permission changes.
 - Administrator community home reads paged `GET /api/communities/{id}/owners` (`limit`, `after`
   cursor, optional debounced `q` search) returning `{ totalCount, filteredCount, items, nextCursor }`
   (never requested for non-administrators, never stored in browser storage, immediately wiped and
-  suspended on non-CSRF 403, cancelled on leaving Home, and cleared on switch, permission change,
+  suspended on non-CSRF 403, cancelled on leaving the page, and cleared on switch, permission change,
   or cross-tab sign-out/account replacement via `BroadcastChannel` + `sessionTag` + `X-Session-Tag`).
+- The administrator register shows each flat's monthly maintenance. **Set same amount for all** and the per-flat
+  edit load lazily (`@defer`). A fill keeps amounts already set and returns how many differ, with the first 500.
+  The store holds this as `maintenanceReview`. After a fill no flat is unset, so any loaded row whose amount differs
+  is highlighted, until the user dismisses the review, edits the flat, leaves Home or loses access.
+  `registerConcealed` hides both dialogs, the flat number and the saved notice until the session and register
+  access are verified again. One edited flat updates in place so loaded pages stay on screen.
+  Maintenance writes stop on leaving Home. An unconfirmed write re-reads the register and is safe to repeat.
 - Administrator rename loads lazily on demand (`@defer`), binds writes to the originating
   community ID and version, and recovers from 409 conflicts and permission changes.
 

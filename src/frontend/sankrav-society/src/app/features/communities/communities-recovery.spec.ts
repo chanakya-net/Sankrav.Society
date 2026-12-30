@@ -5,7 +5,6 @@ import { of, Subject, throwError } from 'rxjs';
 import {
   DETAIL_A,
   ID_A,
-  fillOwnerRowInputs,
   fillValidCreateForm,
   findButton,
   setupCommunitiesTest,
@@ -13,8 +12,8 @@ import {
 import { Login } from '../../core/login';
 
 const OWNERS_SAMPLE: readonly CommunityOwnerRecord[] = [
-  { unitNumber: 'A-101', ownerName: 'Ananya Rao', mobile: '+919876543210', email: null },
-  { unitNumber: 'B-204', ownerName: 'Ravi Kumar', mobile: '+919876543211', email: 'ravi@example.com' },
+  { unitNumber: 'A-101', ownerName: 'Ananya Rao', mobile: '+919876543210', email: null, monthlyMaintenance: null },
+  { unitNumber: 'B-204', ownerName: 'Ravi Kumar', mobile: '+919876543211', email: 'ravi@example.com', monthlyMaintenance: null },
 ];
 
 const httpErr = (status: number) => throwError(() => new HttpErrorResponse({ status }));
@@ -82,6 +81,7 @@ function createRaoPagedMock(seenQueries: (string | null)[], shouldFail: () => bo
     ownerName: `Rao ${i + 1}`,
     mobile: `+9198765432${String(i).padStart(2, '0')}`,
     email: null,
+    monthlyMaintenance: null,
   }));
   return vi.fn((_id: string, params?: HttpParams) => {
     seenQueries.push(params?.get('q') ?? null);
@@ -103,7 +103,7 @@ function createRaoPagedMock(seenQueries: (string | null)[], shouldFail: () => bo
   });
 }
 
-it('keeps dirty Add owners draft in memory while concealed, keeps rows hidden on owner 503, and restores search box (H1, M6)', async () => {
+it('hides rows while concealed and on owner 503, then restores the search box (H1, M6)', async () => {
   let failOwners = false;
   const seenQueries: (string | null)[] = [];
   const listOwnersMock = createRaoPagedMock(seenQueries, () => failOwners);
@@ -122,15 +122,6 @@ it('keeps dirty Add owners draft in memory while concealed, keeps rows hidden on
     expect(root.textContent).toContain('Rao 1');
   });
 
-  findButton(root, 'Add owners')?.click();
-  await vi.waitFor(() => expect(document.querySelector('#add-community-owners-form')).not.toBeNull());
-  harness.detectChanges();
-  fillOwnerRowInputs(document.querySelector('#add-community-owners-form') as HTMLElement, 0, {
-    unitNumber: 'C-301',
-    ownerName: 'Draft Owner',
-    mobile: '9876543219',
-  });
-
   const baseGet = get.getMockImplementation();
   let failSession = true;
   get.mockImplementation((url: string, options?: unknown) => {
@@ -143,7 +134,6 @@ it('keeps dirty Add owners draft in memory while concealed, keeps rows hidden on
   await TestBed.inject(Login).revalidate();
   harness.detectChanges();
   expect(root.textContent).not.toContain('Rao 1');
-  expect(document.querySelector('#add-community-owners-form')).toBeNull();
   expect(document.body.textContent).toContain('Couldn’t verify your session right now.');
 
   failSession = false;
@@ -154,15 +144,13 @@ it('keeps dirty Add owners draft in memory while concealed, keeps rows hidden on
     expect(document.body.textContent).toContain('Couldn’t load registered flats');
   });
   expect(root.textContent).not.toContain('Rao 1');
-  expect(document.querySelector('#add-community-owners-form')).toBeNull();
 
   failOwners = false;
   findButton(document, 'Retry')?.click();
   await vi.waitFor(() => {
     harness.detectChanges();
-    expect(document.querySelector('#add-community-owners-form')).not.toBeNull();
+    expect(root.querySelector('.register-search__input')).not.toBeNull();
   });
-  expect(document.querySelector<HTMLInputElement>('#add-community-owners-form input')?.value).toBe('C-301');
 
   const restoredSearch = root.querySelector<HTMLInputElement>('.register-search__input') as HTMLInputElement;
   expect(restoredSearch.value).toBe('Rao');
@@ -244,7 +232,7 @@ it('unblocks navigation and sign-out when register 403 interrupts an in-flight r
     rename: vi.fn(() => pendingRename.asObservable()),
   });
 
-  await harness.navigateByUrl(`/app/communities/${ID_A}`);
+  await harness.navigateByUrl(`/app/communities/${ID_A}/settings`);
   await harness.fixture.whenStable();
   harness.detectChanges();
   const root = harness.routeNativeElement as HTMLElement;

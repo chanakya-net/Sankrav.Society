@@ -75,6 +75,18 @@ Run `./generate-release.sh` before the Release checks above to exercise the comp
 The coverage command also covers community code. Use disposable PostgreSQL and synthetic
 Identity for local tests. Never seed development accounts in a deployed database.
 
+### Monthly maintenance
+
+After migration 005 and before deploying the API that reads the column, apply the following once as migration owner.
+
+```sh
+psql -v ON_ERROR_STOP=1 -f migrations/006_maintenance.sql
+psql -v ON_ERROR_STOP=1 -v runtime=society_runtime -f migrations/006_maintenance_grants.sql
+```
+
+The migration only adds a nullable column, so the previous API keeps working with it in place. Route PUT on
+`/api/communities/*/maintenance` and `/api/communities/*/units/maintenance` to the API.
+
 ### Apartment owner register
 
 After migration 002 and before deploying the wizard, apply the following files once as migration owner.
@@ -91,8 +103,9 @@ Scrub query strings on `/api/communities/*/owners` at ingress, reverse proxies a
 fragments (`q`) and unit cursors (`after`) are never written to access logs.
 
 Administrators can call `GET /api/communities/{id}/owners` with a valid session cookie and
-optional `limit` (default 25, max 100), `after` (unit-key cursor), and `q` (search up to 120 chars).
+optional `limit` (default 25, max 100, 0 for the counts alone), `after` (unit-key cursor), and `q` (search up to 120 chars).
 The response returns `{ totalCount, filteredCount, items, nextCursor }` with `Cache-Control: no-store`.
+Each item includes `monthlyMaintenance`, which is null until an amount is set.
 Community writes and `POST /api/auth/logout` (whenever a `__Host-Society` session cookie is present)
 require `X-Session-Tag` matching `/api/auth/session` alongside `X-CSRF`, and community GET routes
 reject any supplied mismatched `X-Session-Tag` with `401 Unauthorized`, so stale tabs cannot read

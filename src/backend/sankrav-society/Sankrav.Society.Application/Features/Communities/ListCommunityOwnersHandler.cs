@@ -11,7 +11,12 @@ public sealed record ListCommunityOwners(
     string? After = null,
     string? Query = null);
 
-public sealed record CommunityOwnerRecord(string UnitNumber, string OwnerName, string Mobile, string? Email);
+public sealed record CommunityOwnerRecord(
+    string UnitNumber,
+    string OwnerName,
+    string Mobile,
+    string? Email,
+    decimal? MonthlyMaintenance);
 
 public sealed record CommunityOwnersPage(
     int TotalCount,
@@ -55,7 +60,8 @@ public static class ListCommunityOwnersHandler
             return Errors.Communities.InvalidOwners(["after"]);
         }
 
-        var limit = query.Limit <= 0 ? DefaultLimit : Math.Min(query.Limit, MaxLimit);
+        // Zero asks for the counts alone, so callers that show no residents never receive them.
+        var limit = query.Limit < 0 ? DefaultLimit : Math.Min(query.Limit, MaxLimit);
         var after = trimmedAfter?.ToUpperInvariant();
         await using var tx = await store.BeginAsync(ct);
         if (!await store.ScopeSessionAsync(query.SessionHash, query.Id, ct))

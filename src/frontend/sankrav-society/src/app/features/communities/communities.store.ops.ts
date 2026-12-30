@@ -16,6 +16,7 @@ import {
 } from './communities.errors';
 import {
   CLEARED_ADD_OWNERS_STATE,
+  CLEARED_MAINTENANCE_STATE,
   CLEARED_RENAME_STATE,
   clearedOwnersListState,
   fingerprintCreate,
@@ -32,7 +33,7 @@ export interface DeniedRefreshRequest {
   readonly normalizedTarget: string;
   readonly epoch: number;
   readonly suspendedGen: number;
-  readonly source: 'owners' | 'addOwners' | 'rename';
+  readonly source: 'owners' | 'addOwners' | 'rename' | 'maintenance';
   readonly onRevoked?: () => void;
 }
 
@@ -52,6 +53,7 @@ export interface CommunitiesStoreRuntime {
   readonly cancelOwners: () => void;
   readonly cancelAddOwners: () => void;
   readonly cancelRename: () => void;
+  readonly cancelMaintenance: () => void;
   readonly markSkipNextListRefresh: () => void;
 }
 
@@ -64,6 +66,7 @@ export function applyLostMembership(ctx: CommunitiesStoreRuntime, epoch: number,
   ctx.cancelOwners();
   ctx.cancelAddOwners();
   ctx.cancelRename();
+  ctx.cancelMaintenance();
   ctx.patch({
     activeId: null,
     activeDetail: null,
@@ -76,6 +79,7 @@ export function applyLostMembership(ctx: CommunitiesStoreRuntime, epoch: number,
     ...clearedOwnersListState(current),
     ...CLEARED_ADD_OWNERS_STATE,
     ...CLEARED_RENAME_STATE,
+    ...CLEARED_MAINTENANCE_STATE,
     notice: { kind: 'accessChanged' },
   });
   ctx.markSkipNextListRefresh();
@@ -126,6 +130,7 @@ export function runLoadDetail(
     ...clearedOwnersListState(state),
     ...CLEARED_ADD_OWNERS_STATE,
     ...CLEARED_RENAME_STATE,
+    ...CLEARED_MAINTENANCE_STATE,
   };
   if (!rawId) {
     ctx.patch({

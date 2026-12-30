@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using ErrorOr;
 using FluentValidation;
 using Microsoft.AspNetCore.Mvc;
@@ -15,6 +16,10 @@ public sealed record RegisterRequest(
     [ValidateNever] OwnerRow[]? Owners = null);
 public sealed record AddOwnersRequest(Guid RequestId, [ValidateNever] OwnerRow[] Owners);
 public sealed record RenameRequest(string Name, int Version);
+public sealed record FillMaintenanceRequest(decimal? Amount);
+
+// A null amount clears the flat, so a body that omits the amount must be rejected rather than read as null.
+public sealed record UnitMaintenanceRequest(string UnitNumber, [property: JsonRequired] decimal? Amount);
 
 [ApiController]
 [ServiceFilter<CommunityAccess>]
@@ -66,6 +71,21 @@ public sealed class CommunitiesController(IMessageBus bus, CommunityAccess acces
         return DispatchAsync<Community>(new AddOwners(access.SessionHash, id, request.RequestId, request.Owners), ct);
     }
 
+    [HttpPut("{id:guid}/maintenance")]
+    public Task<IActionResult> FillMonthlyMaintenance(Guid id, FillMaintenanceRequest request, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        return DispatchAsync<MaintenanceFill>(new FillMaintenance(access.SessionHash, id, request.Amount), ct);
+    }
+
+    [HttpPut("{id:guid}/units/maintenance")]
+    public Task<IActionResult> SetFlatMaintenance(Guid id, UnitMaintenanceRequest request, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        return DispatchAsync<UnitMaintenance>(
+            new SetUnitMaintenance(access.SessionHash, id, request.UnitNumber, request.Amount), ct);
+    }
+
     [HttpPatch("{id:guid}")]
     public Task<IActionResult> Rename(Guid id, RenameRequest request, CancellationToken ct)
     {
@@ -102,6 +122,12 @@ public sealed class CommunitiesController(IMessageBus bus, CommunityAccess acces
             if (fields.Length > 0)
             {
                 return CommunityAccess.Failure(Errors.Communities.InvalidOwners(fields));
+            }
+
+            if (message is FillMaintenance or SetUnitMaintenance)
+            {
+                var invalid = ex.Errors.Select(error => error.PropertyName).Distinct().ToArray();
+                return CommunityAccess.Failure(Errors.Communities.InvalidMaintenance(invalid));
             }
 
             return BadRequest();

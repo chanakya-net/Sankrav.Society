@@ -98,6 +98,25 @@ public sealed class CommunityIsolationTests(DatabaseFixture fixture) : IClassFix
     }
 
     [Fact]
+    public async Task RuntimeCanUpdateOnlyMaintenanceForItsTargetCommunity()
+    {
+        var hash = await SessionAsync();
+        await using var db = CreateSut();
+        var store = new CommunityStore(db);
+        var row = new OwnerRow("101", "Rao", "+919876543210");
+        var create = new CreateCommunity(hash, Guid.NewGuid(), Input, [row]);
+        var own = await CommunityHandler.Handle(create, store, Ct);
+        await CommunityHandler.Handle(create with { SessionHash = await SessionAsync() }, store, Ct);
+        Assert.Equal(0, await db.Database.ExecuteSqlRawAsync("UPDATE society.units SET monthly_maintenance=1", Ct));
+        await using var tx = await store.BeginAsync(Ct);
+        Assert.True(await store.LockSessionAsync(hash, own.Value.Id, Ct));
+        Assert.Equal(1, await db.Database.ExecuteSqlRawAsync("UPDATE society.units SET monthly_maintenance=1", Ct));
+        var error = await Assert.ThrowsAsync<PostgresException>(() =>
+            db.Database.ExecuteSqlRawAsync("UPDATE society.units SET number='102'", Ct));
+        Assert.Equal(PostgresErrorCodes.InsufficientPrivilege, error.SqlState);
+    }
+
+    [Fact]
     public async Task OriginalCreatorCannotRestoreRevokedAccessWithAnOldReceipt()
     {
         var hash = await SessionAsync();
