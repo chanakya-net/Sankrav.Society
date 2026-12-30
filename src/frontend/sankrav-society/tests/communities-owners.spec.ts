@@ -156,7 +156,7 @@ test('completes 2-step apartment + owners wizard with Back state-select preserva
   await expect(page).toHaveURL(new RegExp(`/app/communities/${ID_A}$`));
   await expect(page.locator('.communities-notice')).toContainText('Sri Sai Avenue created with 2 flats saved.');
   await expect(page.getByRole('heading', { name: 'Registered flats' })).toBeVisible();
-  await expect(page.locator('.summary-dl')).toContainText('2 flats');
+  await expect(page.locator('.register-panel__count')).toHaveText('2 flats');
   await expect(page.locator('tr.register-row')).toHaveCount(2);
   await expect(page.locator('.register-table')).toContainText('Ananya Rao');
   await expect(page.locator('.register-table')).toContainText('+91 98765 43212');
@@ -227,8 +227,9 @@ test('adds owners later on 390px mobile with backdrop Keep editing, 409 recovery
 
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(`/app/communities/${ID_A}`);
+  await page.getByRole('link', { name: 'Add owners in community settings' }).click();
   await expect(page.locator('.summary-dl')).toContainText('0 flats added yet');
-  await page.getByRole('button', { name: 'Add owners' }).first().click();
+  await page.getByRole('button', { name: 'Add owners' }).click();
 
   const dialogForm = page.locator('#add-community-owners-form');
   await expect(dialogForm).toBeVisible();
@@ -254,6 +255,7 @@ test('adds owners later on 390px mobile with backdrop Keep editing, 409 recovery
   await expect(dialogForm).toHaveCount(0);
   await expect(page.locator('.communities-notice')).toContainText('Saved 1 flat for Sri Sai Avenue.');
   await expect(page.locator('.summary-dl')).toContainText('1 flat');
+  await page.getByRole('link', { name: 'Home', exact: true }).click();
   await expect(page.locator('.register-table')).toContainText('Meera Nair');
   expect(addOwnersPayloads).toHaveLength(2);
 

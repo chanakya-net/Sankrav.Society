@@ -1,4 +1,11 @@
-import type { CommunityDetail, CommunityOwnersPage, CommunitySummary } from '@sankrav.society/api';
+import type {
+  CommunityDetail,
+  CommunityOwnersPage,
+  CommunitySummary,
+  FillMaintenanceRequest,
+  MaintenanceFillResult,
+  UnitMaintenance,
+} from '@sankrav.society/api';
 import { HttpClient, HttpErrorResponse, type HttpParams } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
@@ -39,6 +46,21 @@ export interface MockCommunitiesBackend {
   create: (body: unknown) => Observable<CommunityDetail>;
   addOwners: (id: string, body: unknown) => Observable<CommunityDetail>;
   rename: (id: string, body: unknown) => Observable<CommunityDetail>;
+  fillMaintenance: (id: string, body: FillMaintenanceRequest) => Observable<MaintenanceFillResult>;
+  setUnitMaintenance: (id: string, body: UnitMaintenance) => Observable<UnitMaintenance>;
+}
+
+function mockMaintenanceWrites(backend: MockCommunitiesBackend) {
+  return vi.fn((url: string, body: unknown): Observable<unknown> => {
+    const match = /^\/api\/communities\/([^/]+)\/(units\/)?maintenance$/.exec(url);
+    if (!match) {
+      return throwError(() => new HttpErrorResponse({ status: 404 }));
+    }
+    const id = decodeURIComponent(match[1]);
+    return match[2]
+      ? backend.setUnitMaintenance(id, body as UnitMaintenance)
+      : backend.fillMaintenance(id, body as FillMaintenanceRequest);
+  });
 }
 
 export async function setupCommunitiesTest(overrides: Partial<MockCommunitiesBackend> = {}) {
@@ -58,6 +80,8 @@ export async function setupCommunitiesTest(overrides: Partial<MockCommunitiesBac
       const payload = body as { name: string; version: number };
       return of({ ...DETAIL_A, name: payload.name, version: payload.version + 1 });
     }),
+    fillMaintenance: vi.fn(() => of({ filledCount: 0, keptCount: 0, kept: [] })),
+    setUnitMaintenance: vi.fn((_id: string, body: UnitMaintenance) => of(body)),
     ...overrides,
   };
 
@@ -105,13 +129,15 @@ export async function setupCommunitiesTest(overrides: Partial<MockCommunitiesBac
     return throwError(() => new HttpErrorResponse({ status: 404 }));
   });
 
+  const put = mockMaintenanceWrites(backend);
+
   TestBed.configureTestingModule({
-    providers: [...appConfig.providers, { provide: HttpClient, useValue: { get, post, patch } }],
+    providers: [...appConfig.providers, { provide: HttpClient, useValue: { get, post, patch, put } }],
   });
 
   const router = TestBed.inject(Router);
   const harness = await RouterTestingHarness.create();
-  return { harness, router, backend, get, post, patch };
+  return { harness, router, backend, get, post, patch, put };
 }
 
 export function setField(root: ParentNode, selector: string, value: string, eventName = 'input'): void {

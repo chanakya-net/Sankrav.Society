@@ -26,6 +26,7 @@ it('renders home switcher keyboard navigation, hides Rename for non-admins, and 
     .fn()
     .mockReturnValueOnce(of(DETAIL_B))
     .mockReturnValueOnce(of(DETAIL_A))
+    .mockReturnValueOnce(of(DETAIL_A))
     .mockReturnValueOnce(of({ ...DETAIL_A, name: 'Sri Sai Towers', version: 2 }));
 
   const { harness, router } = await setupCommunitiesTest({ detail: detailMock, rename: renameMock });
@@ -50,6 +51,10 @@ it('renders home switcher keyboard navigation, hides Rename for non-admins, and 
   await harness.fixture.whenStable();
   harness.detectChanges();
 
+  expect(findButton(root, 'Rename')).toBeUndefined();
+  await harness.navigateByUrl(`/app/communities/${ID_A}/settings`);
+  await harness.fixture.whenStable();
+  harness.detectChanges();
   findButton(root, 'Rename')?.click();
   await vi.waitFor(() => expect(document.querySelector('#rename-community-name')).not.toBeNull());
   harness.detectChanges();
@@ -143,7 +148,7 @@ it('handles rename validation, unchanged close, Use latest name, beforeunload, a
   const renameMock = vi.fn(() => throwError(() => new HttpErrorResponse({ status: 409 })));
 
   const { harness } = await setupCommunitiesTest({ detail: detailMock, rename: renameMock });
-  await harness.navigateByUrl(`/app/communities/${ID_A}`);
+  await harness.navigateByUrl(`/app/communities/${ID_A}/settings`);
   await harness.fixture.whenStable();
   harness.detectChanges();
   const root = harness.routeNativeElement as HTMLElement;
@@ -200,7 +205,7 @@ it('covers switcher toggle/loading state, rename error banner, and route guard d
     rename: renameMock,
   });
 
-  await harness.navigateByUrl(`/app/communities/${ID_A}`);
+  await harness.navigateByUrl(`/app/communities/${ID_A}/settings`);
   await harness.fixture.whenStable();
   harness.detectChanges();
   const root = harness.routeNativeElement as HTMLElement;
@@ -216,18 +221,15 @@ it('covers switcher toggle/loading state, rename error banner, and route guard d
   pendingList.next([{ id: ID_A, name: DETAIL_A.name, roles: DETAIL_A.roles }]);
   pendingList.complete();
 
-  // Open rename via the Actions panel row -> clean cancel closes immediately without confirm dialog
-  const renameActionRow = Array.from(root.querySelectorAll<HTMLButtonElement>('.home-action-row')).find(btn =>
-    btn.textContent?.includes('Rename community'),
-  );
-  renameActionRow?.click();
+  // Clean cancel closes rename immediately without confirm dialog
+  findButton(root, 'Rename')?.click();
   await vi.waitFor(() => expect(document.querySelector('#rename-community-name')).not.toBeNull());
   harness.detectChanges();
   findButton(document, 'Cancel')?.click();
   harness.detectChanges();
   expect(document.querySelector('#rename-community-name')).toBeNull();
 
-  // Open mobile drawer on home -> close via backdrop
+  // Open mobile drawer -> close via backdrop
   findButton(root, 'Open menu')?.click();
   harness.detectChanges();
   expect(document.querySelector('.ib-sheet-drawer')).not.toBeNull();

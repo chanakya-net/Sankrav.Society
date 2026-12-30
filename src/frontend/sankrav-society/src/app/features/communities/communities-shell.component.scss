@@ -176,6 +176,7 @@
   background: var(--ib-border);
 }
 
+.ib-profile-action,
 .ib-profile-action-danger {
   display: flex;
   align-items: center;
@@ -186,19 +187,28 @@
   border: 0;
   border-radius: var(--ib-radius-sm);
   background: transparent;
-  color: var(--ib-danger-fg);
+  color: var(--ib-ink);
   font-size: var(--ib-auth-body-size);
   font-weight: 500;
   text-align: left;
+  text-decoration: none;
   cursor: pointer;
 
   &:hover:not(:disabled) {
-    background: var(--ib-danger-bg);
+    background: var(--ib-surface-2);
   }
 
   &:disabled {
     opacity: 0.55;
     cursor: not-allowed;
+  }
+}
+
+.ib-profile-action-danger {
+  color: var(--ib-danger-fg);
+
+  &:hover:not(:disabled) {
+    background: var(--ib-danger-bg);
   }
 }
 

@@ -28,6 +28,37 @@
   font-weight: 600;
 }
 
+.register-panel__tools,
+.register-kept,
+.register-kept__actions,
+.register-maintenance {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.register-panel__tools,
+.register-kept {
+  flex-wrap: wrap;
+}
+
+.register-kept {
+  justify-content: space-between;
+  padding: 0.75rem 1.25rem;
+  border-bottom: 1px solid var(--ib-warn-border);
+  background: var(--ib-warn-bg);
+  color: var(--ib-warn-fg);
+  font-size: 0.875rem;
+}
+
+.register-kept__text {
+  flex: 1 1 16rem;
+}
+
+.register-maintenance__edit {
+  margin-left: auto;
+}
+
 .register-empty {
   display: flex;
   flex-direction: column;
@@ -133,6 +164,11 @@
   &:hover {
     background: var(--ib-surface-2);
   }
+}
+
+.register-row--kept,
+.register-row--kept:hover {
+  background: var(--ib-warn-bg);
 }
 
 .register-cell {

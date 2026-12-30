@@ -5,16 +5,28 @@
     </h2>
 
     @if (totalCount() > 0) {
-      <span class="register-panel__count ib-num">
-        {{
-          t(
-            totalCount() === 1
-              ? 'communities.ownersRegister.countOne'
-              : 'communities.ownersRegister.countMany',
-            { count: totalCount() }
-          )
-        }}
-      </span>
+      <div class="register-panel__tools">
+        <span class="register-panel__count ib-num">
+          {{
+            t(
+              totalCount() === 1
+                ? 'communities.ownersRegister.countOne'
+                : 'communities.ownersRegister.countMany',
+              { count: totalCount() }
+            )
+          }}
+        </span>
+        <button
+          type="button"
+          ibButton
+          variant="secondary"
+          size="sm"
+          [disabled]="saving()"
+          (click)="fillMaintenance.emit()"
+        >
+          {{ t('communities.maintenance.fillAction') }}
+        </button>
+      </div>
     }
   </div>
 
@@ -35,17 +47,10 @@
     <div class="register-empty">
       <p class="register-empty__title">{{ t('communities.ownersRegister.emptyTitle') }}</p>
       <p class="register-empty__desc">{{ t('communities.ownersRegister.emptyDescription') }}</p>
-      <button
-        type="button"
-        ibButton
-        variant="secondary"
-        size="sm"
-        [disabled]="saving()"
-        (click)="addOwners.emit()"
-      >
+      <a ibButton variant="secondary" size="sm" [routerLink]="['/app/communities', communityId(), 'settings']">
         <svg lucideUserPlus [size]="15" aria-hidden="true" />
-        <span>{{ t('communities.actions.addOwners') }}</span>
-      </button>
+        <span>{{ t('communities.ownersRegister.emptyAction') }}</span>
+      </a>
     </div>
   } @else {
     @if (status() === 'error') {
@@ -55,6 +60,31 @@
           [retryLabel]="t('communities.actions.retry')"
           (retry)="retry.emit()"
         />
+      </div>
+    }
+
+    @if (keptCount() > 0) {
+      <div class="register-kept" role="status">
+        <span class="register-kept__text">
+          {{
+            t(
+              keptCount() === 1
+                ? 'communities.maintenance.keptBannerOne'
+                : 'communities.maintenance.keptBannerMany',
+              { count: keptCount() }
+            )
+          }}
+        </span>
+        <span class="register-kept__actions">
+          @if (hasKeptList()) {
+            <button type="button" ibButton variant="outline" size="sm" (click)="viewKept.emit()">
+              {{ t('communities.maintenance.viewKept') }}
+            </button>
+          }
+          <button type="button" ibButton variant="ghost" size="sm" (click)="dismissKept.emit()">
+            {{ t('communities.maintenance.dismissKept') }}
+          </button>
+        </span>
       </div>
     }
 
@@ -101,11 +131,12 @@
               <th scope="col">{{ t('communities.owners.nameLabel') }}</th>
               <th scope="col">{{ t('communities.owners.mobileLabel') }}</th>
               <th scope="col">{{ t('communities.ownersRegister.emailColumn') }}</th>
+              <th scope="col">{{ t('communities.maintenance.column') }}</th>
             </tr>
           </thead>
           <tbody>
             @for (owner of displayRows(); track owner.unitNumber) {
-              <tr class="register-row">
+              <tr class="register-row" [class.register-row--kept]="owner.kept">
                 <td
                   class="register-cell register-cell--unit ib-num"
                   [attr.data-label]="t('communities.owners.unitLabel')"
@@ -130,6 +161,29 @@
                   [attr.data-label]="t('communities.ownersRegister.emailColumn')"
                 >
                   {{ owner.email ?? t('communities.ownersRegister.emailNotProvided') }}
+                </td>
+                <td class="register-cell" [attr.data-label]="t('communities.maintenance.column')">
+                  <div class="register-maintenance">
+                    <span class="ib-num" [class.register-cell--empty]="owner.formattedMaintenance === null">
+                      {{ owner.formattedMaintenance ?? t('communities.maintenance.notSet') }}
+                    </span>
+                    @if (owner.kept) {
+                      <ib-tag tone="warn">{{ t('communities.maintenance.keptTag') }}</ib-tag>
+                    }
+                    <button
+                      type="button"
+                      ibButton
+                      variant="ghost"
+                      size="icon"
+                      class="register-maintenance__edit"
+                      [disabled]="saving()"
+                      [attr.aria-label]="t('communities.maintenance.editLabel', { unit: owner.unitNumber })"
+                      [attr.title]="t('communities.maintenance.editLabel', { unit: owner.unitNumber })"
+                      (click)="editMaintenance.emit(owner)"
+                    >
+                      <svg lucidePencil [size]="15" aria-hidden="true" />
+                    </button>
+                  </div>
                 </td>
               </tr>
             }

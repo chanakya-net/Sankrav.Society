@@ -8,16 +8,20 @@ import {
   output,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { RouterLink } from '@angular/router';
 import { TranslocoDirective } from '@jsverse/transloco';
-import { LucideSearch, LucideUserPlus } from '@lucide/angular';
-import { IbButtonDirective, IbErrorBannerComponent } from '@sankrav.society/ui';
+import { LucidePencil, LucideSearch, LucideUserPlus } from '@lucide/angular';
+import { IbButtonDirective, IbErrorBannerComponent, IbTagComponent } from '@sankrav.society/ui';
 import { Subject, distinctUntilChanged, map, of, switchMap, timer } from 'rxjs';
-import type { RequestStatus } from '../communities.store.model';
+import { isKeptFlat, type MaintenanceReview, type RequestStatus } from '../communities.store.model';
+import { formatMaintenance } from '../shared/maintenance-amount';
 
 export const MAX_OWNER_SEARCH_LENGTH = 120;
 
 export interface DisplayOwnerRow extends CommunityOwnerRecord {
   readonly formattedMobile: string;
+  readonly formattedMaintenance: string | null;
+  readonly kept: boolean;
 }
 
 export function formatOwnerMobile(mobile: string): string {
@@ -28,7 +32,16 @@ export function formatOwnerMobile(mobile: string): string {
 @Component({
   selector: 'app-community-owners-register',
   standalone: true,
-  imports: [TranslocoDirective, IbButtonDirective, IbErrorBannerComponent, LucideSearch, LucideUserPlus],
+  imports: [
+    RouterLink,
+    TranslocoDirective,
+    IbButtonDirective,
+    IbErrorBannerComponent,
+    IbTagComponent,
+    LucidePencil,
+    LucideSearch,
+    LucideUserPlus,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './community-owners-register.component.html',
   styleUrl: './community-owners-register.component.scss',
@@ -44,11 +57,15 @@ export class CommunityOwnersRegisterComponent {
   readonly status = input.required<RequestStatus>();
   readonly errorKey = input<string | null>(null);
   readonly saving = input(false);
+  readonly review = input<MaintenanceReview | null>(null);
 
   readonly retry = output<void>();
-  readonly addOwners = output<void>();
   readonly searchChange = output<string>();
   readonly loadMore = output<void>();
+  readonly fillMaintenance = output<void>();
+  readonly editMaintenance = output<CommunityOwnerRecord>();
+  readonly viewKept = output<void>();
+  readonly dismissKept = output<void>();
 
   protected readonly maxSearchLength = MAX_OWNER_SEARCH_LENGTH;
   private readonly searchInput$ = new Subject<string>();
@@ -58,10 +75,17 @@ export class CommunityOwnersRegisterComponent {
     computation: () => this.initialQuery(),
   });
 
+  protected readonly keptCount = computed(() => this.review()?.keptCount ?? 0);
+  /** Editing every listed flat can empty the list while flats beyond it are still counted. */
+  protected readonly hasKeptList = computed(() => (this.review()?.kept.length ?? 0) > 0);
+
   protected readonly displayRows = computed<readonly DisplayOwnerRow[]>(() =>
     this.owners().map(owner => ({
       ...owner,
       formattedMobile: formatOwnerMobile(owner.mobile),
+      formattedMaintenance:
+        owner.monthlyMaintenance === null ? null : formatMaintenance(owner.monthlyMaintenance),
+      kept: isKeptFlat(this.review(), owner),
     })),
   );
 

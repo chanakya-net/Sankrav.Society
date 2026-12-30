@@ -6,7 +6,12 @@ namespace Sankrav.Society.Application.Features.Communities;
 
 public sealed record OwnerRow(string UnitNumber, string OwnerName, string Mobile, string? Email = null)
 {
-    public string UnitKey => UnitNumber.Trim().ToUpperInvariant();
+    public string UnitKey => ToUnitKey(UnitNumber);
+
+    internal static string ToUnitKey(string unitNumber) => unitNumber.Trim().ToUpperInvariant();
+
+    internal static bool ValidUnitNumber(string unitNumber) =>
+        RegistrationValidator.ValidName(unitNumber) && unitNumber.Trim().Length <= 40;
 
     public OwnerRow Normalize()
     {
@@ -37,7 +42,7 @@ public sealed record OwnerRow(string UnitNumber, string OwnerName, string Mobile
                 continue;
             }
 
-            if (!RegistrationValidator.ValidName(row.UnitNumber) || row.UnitNumber.Trim().Length > 40 || !seen.Add(row.UnitKey))
+            if (!ValidUnitNumber(row.UnitNumber) || !seen.Add(row.UnitKey))
             {
                 context.AddFailure(prefix + ".unitNumber", "Invalid or duplicate unit.");
             }

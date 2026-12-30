@@ -95,7 +95,8 @@ in the directory, and no notifications or login privileges are issued.
 GET /api/communities/{id}/owners rechecks the session and scopes actor and target in a read
 transaction. Missing communities and non-members receive 404. Members without the local
 Administrator role receive 403 (Community.Denied). It returns a paged `{ totalCount, filteredCount,
-items, nextCursor }` response bounded to 1–100 rows per page (`limit`, `after` unit-key cursor,
+items, nextCursor }` response bounded to 100 rows per page (`limit`, where 0 returns the counts without any resident row,
+`after` unit-key cursor,
 optional escaped `q` search up to 120 chars) using a materialized unit/ownership slice before
 joining owner contacts by `(community, id)` under forced RLS. `unit_key` uses `COLLATE "C"`
 (migration `005_owners_unit_key_collation.sql`) so keyset ordering, primary-key index comparisons,
@@ -108,3 +109,20 @@ independent of the register. Community writes and session logout require `X-Sess
 `/api/auth/session` alongside `X-CSRF`, and community GET endpoints reject any supplied mismatched
 `X-Session-Tag` with `401 Unauthorized` so a stale tab cannot render another account's data, submit
 drafts, or revoke a replacement account cookie.
+
+### Monthly maintenance
+
+Each unit holds one nullable rupee amount with at most two decimals. Null means not set. This is the amount
+a flat is expected to pay each month. It creates no charge, due date or payment. The runtime may update only
+this column on units, under the same administrator and transaction-target RLS as the register.
+
+| Request | Result |
+| --- | --- |
+| PUT /api/communities/{id}/maintenance | Takes an amount and sets it on every unit without one. Returns filledCount, keptCount for every unit whose amount differs, and the first 500 of those in kept. |
+| PUT /api/communities/{id}/units/maintenance | Takes unitNumber and amount and sets one unit. A null amount clears it. An omitted amount is rejected. Returns the stored number and amount. |
+
+Both follow the rename lock order and check the current administrator role under the locks. A fill never
+overwrites an amount, so repeating it is safe and needs no receipt. The last write to a single unit wins.
+Units added later start without an amount. Invalid input returns 400 `Community.InvalidMaintenance` with the
+field names. An unknown unit returns 404 `Community.UnitMissing`, which clients must tell apart from the
+404 `Community.Missing` for lost access. The unit number travels in the body because it can contain slashes.

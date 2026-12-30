@@ -96,23 +96,8 @@ test('onboards zero-membership user with six fields, retries uncertain POST with
   expect('owners' in createPayloads[1]).toBe(false);
 });
 
-test('supports keyboard/mobile switching, back navigation, rename 409 recovery, non-admin restriction, and a11y', async ({
-  page,
-}) => {
-  await page.setViewportSize({ width: 360, height: 800 });
-  await mockAuth(page);
-  const store: MockCommunity[] = [
-    { id: ID_A, name: 'Sri Sai Avenue', roles: ['Administrator'], version: 1, canRename: true },
-    { id: ID_B, name: 'Sri Sai Avenue', roles: ['Owner'], version: 1, canRename: false },
-  ];
-  let listCalls = 0;
+async function mockRenameWithOneConflict(page: Page, store: readonly MockCommunity[]): Promise<void> {
   let forceConflict = true;
-
-  await page.route('**/api/communities', route => {
-    listCalls++;
-    return route.fulfill({ json: store.map(({ id, name, roles }) => ({ id, name, roles })) });
-  });
-  await page.route('**/api/communities/*/owners*', route => route.fulfill({ json: EMPTY_PAGE }));
   await page.route('**/api/communities/*', route => {
     const id = route.request().url().split('/').pop() ?? '';
     const item = store.find(c => c.id === id.toLowerCase());
@@ -134,6 +119,25 @@ test('supports keyboard/mobile switching, back navigation, rename 409 recovery, 
     }
     return route.fulfill({ json: item });
   });
+}
+
+test('supports keyboard/mobile switching, back navigation, rename 409 recovery, non-admin restriction, and a11y', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await mockAuth(page);
+  const store: MockCommunity[] = [
+    { id: ID_A, name: 'Sri Sai Avenue', roles: ['Administrator'], version: 1, canRename: true },
+    { id: ID_B, name: 'Sri Sai Avenue', roles: ['Owner'], version: 1, canRename: false },
+  ];
+  let listCalls = 0;
+
+  await page.route('**/api/communities', route => {
+    listCalls++;
+    return route.fulfill({ json: store.map(({ id, name, roles }) => ({ id, name, roles })) });
+  });
+  await page.route('**/api/communities/*/owners*', route => route.fulfill({ json: EMPTY_PAGE }));
+  await mockRenameWithOneConflict(page, store);
 
   await page.goto('/app');
   await expect(page).toHaveURL(/\/app\/communities$/);
@@ -155,22 +159,27 @@ test('supports keyboard/mobile switching, back navigation, rename 409 recovery, 
   await expect(page.getByRole('menu')).toBeVisible();
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL(new RegExp(`/app/communities/${ID_A}$`));
-  const renameBtn = page.getByRole('button', { name: 'Rename community' }).first();
+  await page.getByRole('button', { name: 'Open menu' }).click();
+  await page.getByRole('link', { name: 'Community settings', exact: true }).click();
+  await expect(page).toHaveURL(new RegExp(`/app/communities/${ID_A}/settings$`));
+  const renameBtn = page.getByRole('button', { name: 'Rename community' });
   await expect(renameBtn).toBeVisible();
 
-  // Dark theme accessibility check on home (open mobile drawer -> Dark -> close drawer)
+  // Dark theme accessibility check on settings (open mobile drawer -> Dark -> close drawer)
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.getByRole('button', { name: 'Open menu' }).click();
   await page.getByText('Dark', { exact: true }).click();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   await page.getByRole('button', { name: 'Close menu' }).click();
-  await expect(page.locator('.home-note')).toHaveCSS('color', 'rgb(209, 213, 219)');
+  await expect(page.locator('.settings-note')).toHaveCSS('color', 'rgb(209, 213, 219)');
   await expectNoSeriousA11yViolations(page);
   await renameBtn.click();
   await page.locator('#rename-community-name').fill('Sri Sai Residency');
   await page.getByRole('button', { name: 'Save changes' }).click();
   await expect(page.getByRole('alert')).toContainText('Sri Sai Phase 1');
   await page.getByRole('button', { name: 'Save changes' }).click();
+  await expect(page.locator('.summary-dl')).toContainText('Sri Sai Residency');
+  await page.goBack();
   await expect(page.getByRole('heading', { name: 'Sri Sai Residency', exact: true })).toBeVisible();
   await page.goBack();
   await expect(page).toHaveURL(new RegExp(`/app/communities/${ID_B}$`));
@@ -269,10 +278,12 @@ test('reloads switcher list cleanly after delayed list is invalidated by a succe
   await page.keyboard.press('Escape');
 
   // Rename A successfully
-  await page.getByRole('button', { name: 'Rename community' }).first().click();
+  await page.getByRole('button', { name: 'Account and appearance' }).click();
+  await page.getByRole('link', { name: 'Community settings', exact: true }).click();
+  await page.getByRole('button', { name: 'Rename community' }).click();
   await page.locator('#rename-community-name').fill('Sri Sai Updated');
   await page.getByRole('button', { name: 'Save changes' }).click();
-  await expect(page.getByRole('heading', { name: 'Sri Sai Updated', exact: true })).toBeVisible();
+  await expect(page.locator('.summary-dl')).toContainText('Sri Sai Updated');
 
   // Release delayed first list, then reopen switcher -> must reload and show BOTH communities!
   releaseFirstList();
@@ -318,11 +329,12 @@ test('wraps 120-character unbroken community names without horizontal overflow a
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
   await page.keyboard.press('Escape');
 
-  // Rename to 120x 'M' so heading, workspace summary, AND success notice banner all display 120 unbroken chars
-  await page.getByRole('button', { name: 'Rename community' }).first().click();
+  // Rename to 120x 'M' so workspace summary AND success notice banner display 120 unbroken chars
+  await page.goto(`/app/communities/${ID_A}/settings`);
+  await page.getByRole('button', { name: 'Rename community' }).click();
   await page.locator('#rename-community-name').fill(renamedLong);
   await page.getByRole('button', { name: 'Save changes' }).click();
-  await expect(page.getByRole('heading', { name: renamedLong, exact: true })).toBeVisible();
+  await expect(page.locator('.summary-dl')).toContainText(renamedLong);
   await expect(page.getByRole('status')).toContainText(renamedLong);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
 
@@ -365,7 +377,13 @@ test('keeps desktop account popover accessible, traps mobile drawer focus, and k
   await page.getByRole('button', { name: 'Account and appearance' }).click();
   await expect(page.getByRole('dialog', { name: 'Account and appearance' })).toBeVisible();
   await expectNoSeriousA11yViolations(page);
-  await page.keyboard.press('Escape');
+  await page.getByRole('link', { name: 'Community settings', exact: true }).click();
+  await expect(page.locator('.header-crumb__current')).toHaveText('Community settings');
+  await expect(page.getByRole('dialog', { name: 'Account and appearance' })).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'Community workspace' })).toBeVisible();
+  await expectNoSeriousA11yViolations(page);
+  await page.locator('.sidebar-nav').getByRole('link', { name: 'Community home' }).click();
+  await expect(page.locator('.header-crumb__current')).toHaveText('Sri Sai Avenue');
 
   await page.locator('.shell-sidebar a[href="/app/communities/new"]').click();
   await expect(page).toHaveURL(/\/app\/communities\/new$/);

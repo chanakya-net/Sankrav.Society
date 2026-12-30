@@ -44,6 +44,9 @@ public interface ICommunityStore
     Task<string[]> ExistingUnitsAsync(string[] keys, CancellationToken ct);
     Task InsertOwnerReceiptAsync(Guid requestId, byte[] fingerprint, CancellationToken ct);
     Task InsertOwnersAsync(OwnerRow[] rows, CancellationToken ct);
+    Task<OtherMaintenance> ListOtherMaintenanceAsync(decimal amount, int limit, CancellationToken ct);
+    Task<int> FillMaintenanceAsync(decimal amount, CancellationToken ct);
+    Task<UnitMaintenance?> SetMaintenanceAsync(string unitKey, decimal? amount, CancellationToken ct);
     Task SelectAsync(Guid id, CancellationToken ct);
     Task<Community[]> ListAsync(CancellationToken ct);
     Task<Community?> FindAsync(Guid id, CancellationToken ct);

@@ -10,7 +10,7 @@ import { Login, type Session } from '../../core/login';
 import { CommunitiesStore } from './communities.store';
 
 const OWNERS_SAMPLE: readonly CommunityOwnerRecord[] = [
-  { unitNumber: 'A-101', ownerName: 'Ananya Rao', mobile: '+919876543210', email: null },
+  { unitNumber: 'A-101', ownerName: 'Ananya Rao', mobile: '+919876543210', email: null, monthlyMaintenance: null },
 ];
 
 const httpErr = (status: number) => throwError(() => new HttpErrorResponse({ status }));
@@ -60,7 +60,7 @@ it('clears rename state and unblocks writing when register denial interrupts pen
     of({
       totalCount: 2,
       filteredCount: 2,
-      items: [{ unitNumber: 'ß-1', ownerName: 'Rao', mobile: '+919876543210', email: null }],
+      items: [{ unitNumber: 'ß-1', ownerName: 'Rao', mobile: '+919876543210', email: null, monthlyMaintenance: null }],
       nextCursor: 'ß-1',
     }),
   );
@@ -70,7 +70,7 @@ it('clears rename state and unblocks writing when register denial interrupts pen
     of({
       totalCount: 2,
       filteredCount: 2,
-      items: [{ unitNumber: 'SS-1', ownerName: 'Dev', mobile: '+919876543211', email: null }],
+      items: [{ unitNumber: 'SS-1', ownerName: 'Dev', mobile: '+919876543211', email: null, monthlyMaintenance: null }],
       nextCursor: null,
     }),
   );
@@ -186,15 +186,17 @@ it('reloads from page one when another administrator inserts a flat before the c
     ownerName: `Owner ${i + 1}`,
     mobile: `+9198765432${String(i).padStart(2, '0')}`,
     email: null,
+    monthlyMaintenance: null,
   }));
   const page2Tail: CommunityOwnerRecord[] = Array.from({ length: 5 }, (_, i) => ({
     unitNumber: `A-${126 + i}`,
     ownerName: `Owner ${26 + i}`,
     mobile: `+9198765433${String(i).padStart(2, '0')}`,
     email: null,
+    monthlyMaintenance: null,
   }));
   const refreshedPage1: CommunityOwnerRecord[] = [
-    { unitNumber: 'A-100', ownerName: 'Inserted Earlier', mobile: '+919876540000', email: null },
+    { unitNumber: 'A-100', ownerName: 'Inserted Earlier', mobile: '+919876540000', email: null, monthlyMaintenance: null },
     ...page1Items.slice(0, 24),
   ];
 

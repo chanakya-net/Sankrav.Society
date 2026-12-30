@@ -12,12 +12,14 @@ import {
 } from './communities.errors';
 import {
   CLEARED_ADD_OWNERS_STATE,
+  CLEARED_MAINTENANCE_STATE,
   CLEARED_RENAME_STATE,
   clearedOwnersListState,
   fingerprintOwners,
   invalidateInFlightList,
   toCommunitySummary,
   type AddOwnersPayload,
+  type CommunitiesState,
   type LoadOwnersRequest,
 } from './communities.store.model';
 import type { CommunitiesStoreRuntime, DeniedRefreshRequest } from './communities.store.ops';
@@ -86,7 +88,7 @@ export function runLoadOwners(
 
   return ctx.api
     .listOwners(request.communityId, {
-      limit: OWNERS_PAGE_SIZE,
+      limit: state.registerView === 'count' ? 0 : OWNERS_PAGE_SIZE,
       after: append ? request.after ?? null : null,
       q: query || null,
     })
@@ -188,7 +190,7 @@ export function suspendAndRefreshAfterDenied(
   rawId: string,
   normalizedTarget: string,
   epoch: number,
-  source: 'owners' | 'addOwners' | 'rename',
+  source: DeniedRefreshRequest['source'],
   onRevoked?: () => void,
 ): Observable<never> {
   const current = ctx.getState();
@@ -204,12 +206,16 @@ export function suspendAndRefreshAfterDenied(
   if (source !== 'rename') {
     ctx.cancelRename();
   }
+  if (source !== 'maintenance') {
+    ctx.cancelMaintenance();
+  }
   const afterCancel = ctx.getState();
   const suspendedGen = afterCancel.accessGeneration + 1;
   ctx.patch({
     ...clearedOwnersListState(afterCancel),
     ...CLEARED_ADD_OWNERS_STATE,
     ...CLEARED_RENAME_STATE,
+    ...CLEARED_MAINTENANCE_STATE,
     accessGeneration: suspendedGen,
     accessSuspendedForId: normalizedTarget,
   });
@@ -226,6 +232,23 @@ export function runDeniedDetailRefresh(
     tap(latest => applyDeniedDetailRefresh(ctx, latest, meta)),
     catchError(err => handleDeniedDetailRefreshError(ctx, err, meta)),
   );
+}
+
+function deniedSourceError(meta: DeniedRefreshRequest): Partial<CommunitiesState> {
+  switch (meta.source) {
+    case 'addOwners':
+      return {
+        addOwnersStatus: 'error',
+        addOwnersError: 'communities.errors.addOwnersFailed',
+        addOwnersTargetId: meta.normalizedTarget,
+      };
+    case 'rename':
+      return { renameStatus: 'error', renameError: 'communities.errors.renameFailed', renameTargetId: null };
+    case 'maintenance':
+      return { maintenanceStatus: 'error', maintenanceError: 'communities.errors.maintenanceFailed' };
+    case 'owners':
+      return { ownersStatus: 'error', ownersError: 'communities.errors.ownersLoadUnavailable' };
+  }
 }
 
 function applyDeniedDetailRefresh(
@@ -253,34 +276,18 @@ function applyDeniedDetailRefresh(
       ...clearedOwnersListState(current),
       ...CLEARED_ADD_OWNERS_STATE,
       ...CLEARED_RENAME_STATE,
+      ...CLEARED_MAINTENANCE_STATE,
       notice: { kind: 'permissionsChanged' },
     });
     meta.onRevoked?.();
     return;
   }
-  const errorPatch =
-    meta.source === 'addOwners'
-      ? {
-          addOwnersStatus: 'error' as const,
-          addOwnersError: 'communities.errors.addOwnersFailed',
-          addOwnersTargetId: meta.normalizedTarget,
-        }
-      : meta.source === 'rename'
-        ? {
-            renameStatus: 'error' as const,
-            renameError: 'communities.errors.renameFailed',
-            renameTargetId: null,
-          }
-        : {
-            ownersStatus: 'error' as const,
-            ownersError: 'communities.errors.ownersLoadUnavailable',
-          };
   ctx.patch({
     items,
     ...listUpdate,
     activeDetail: latest,
     accessSuspendedForId: null,
-    ...errorPatch,
+    ...deniedSourceError(meta),
   });
   if (meta.source !== 'owners') {
     ctx.reloadOwners({ communityId: latest.id });

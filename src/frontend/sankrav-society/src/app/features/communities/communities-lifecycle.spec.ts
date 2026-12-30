@@ -99,7 +99,7 @@ it('cancels open discard and ambiguous-retry confirmations on account switch wit
     create: vi.fn(() => httpErr(503)),
     addOwners: vi.fn(() => httpErr(503)),
   });
-  await harness.navigateByUrl(`/app/communities/${ID_A}`);
+  await harness.navigateByUrl(`/app/communities/${ID_A}/settings`);
   await harness.fixture.whenStable();
   harness.detectChanges();
   const root = harness.routeNativeElement as HTMLElement;
@@ -263,7 +263,7 @@ it('cancels Rename discard confirmation when register 403 removes dialog during 
     }),
   });
 
-  await harness.navigateByUrl(`/app/communities/${ID_A}`);
+  await harness.navigateByUrl(`/app/communities/${ID_A}/settings`);
   await harness.fixture.whenStable();
   harness.detectChanges();
   const root = harness.routeNativeElement as HTMLElement;
@@ -321,7 +321,7 @@ it('keeps removed Add owners dialog closed after admin restoration while preserv
     }),
   });
 
-  await harness.navigateByUrl(`/app/communities/${ID_A}`);
+  await harness.navigateByUrl(`/app/communities/${ID_A}/settings`);
   await harness.fixture.whenStable();
   harness.detectChanges();
   const root = harness.routeNativeElement as HTMLElement;
@@ -390,7 +390,7 @@ it('ignores stacked confirm backdrop/Escape on guarded dialog and guards destroy
     addOwners: vi.fn(() => httpErr(403)),
   });
 
-  await harness.navigateByUrl(`/app/communities/${ID_A}`);
+  await harness.navigateByUrl(`/app/communities/${ID_A}/settings`);
   await harness.fixture.whenStable();
   harness.detectChanges();
   const root = harness.routeNativeElement as HTMLElement;

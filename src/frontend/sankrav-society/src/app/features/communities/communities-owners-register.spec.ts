@@ -12,6 +12,7 @@ import {
   ID_B,
   fillOwnerRowInputs,
   findButton,
+  setField,
   setupCommunitiesTest,
 } from '../../../../tests/support/communities-helpers';
 import { CommunitiesApi } from '../../core/communities-api';
@@ -20,8 +21,8 @@ import { CommunitiesStore } from './communities.store';
 import { formatOwnerMobile } from './home/community-owners-register.component';
 
 const OWNERS_SAMPLE: readonly CommunityOwnerRecord[] = [
-  { unitNumber: 'A-101', ownerName: 'Ananya Rao', mobile: '+919876543210', email: null },
-  { unitNumber: 'B-204', ownerName: 'Ravi Kumar', mobile: '+919876543211', email: 'ravi@example.com' },
+  { unitNumber: 'A-101', ownerName: 'Ananya Rao', mobile: '+919876543210', email: null, monthlyMaintenance: null },
+  { unitNumber: 'B-204', ownerName: 'Ravi Kumar', mobile: '+919876543211', email: 'ravi@example.com', monthlyMaintenance: null },
 ];
 
 const pageOf = (
@@ -232,23 +233,24 @@ it('renders empty, loading, error/retry, and post-save reload on Community Home'
 
   await harness.navigateByUrl(`/app/communities/${ID_A}`);
   harness.detectChanges();
-  expect(root.textContent).toContain('Checking...');
   expect(root.textContent).toContain('Loading registered flats...');
 
   pendingOwners.error(new HttpErrorResponse({ status: 503 }));
   await harness.fixture.whenStable();
   harness.detectChanges();
-  expect(root.textContent).toContain('Unavailable');
   expect(root.textContent).toContain('Couldn’t load registered flats');
 
   findButton(root, 'Retry')?.click();
   await harness.fixture.whenStable();
   harness.detectChanges();
-  expect(root.textContent).toContain('0 flats added yet');
   expect(root.textContent).toContain('No flats added yet');
 
-  const emptySection = root.querySelector('.register-empty') as HTMLElement;
-  findButton(emptySection, 'Add owners')?.click();
+  root.querySelector<HTMLAnchorElement>('.register-empty a')?.click();
+  await vi.waitFor(() => {
+    harness.detectChanges();
+    expect(root.querySelector('.summary-dl')?.textContent).toContain('0 flats added yet');
+  });
+  findButton(root, 'Add owners')?.click();
   await vi.waitFor(() => expect(document.querySelector('#add-community-owners-form')).not.toBeNull());
   harness.detectChanges();
   const form = document.querySelector<HTMLElement>('#add-community-owners-form') as HTMLElement;
@@ -258,7 +260,11 @@ it('renders empty, loading, error/retry, and post-save reload on Community Home'
     harness.detectChanges();
     expect(document.querySelector('#add-community-owners-form')).toBeNull();
   });
-  expect(root.textContent).toContain('1 flat');
+  expect(root.querySelector('.summary-dl')?.textContent).toContain('1 flat');
+
+  await harness.navigateByUrl(`/app/communities/${ID_A}`);
+  await harness.fixture.whenStable();
+  harness.detectChanges();
   expect(root.textContent).toContain('Ananya Rao');
   expect(root.textContent).toContain('+91 98765 43210');
   expect(root.textContent).toContain('Not provided');
@@ -300,6 +306,7 @@ it('loads keyset pages with Load more and shows inline refresh error', async () 
     ownerName: index === 0 ? 'Ananya Rao' : `Resident ${index + 1}`,
     mobile: `+9198765432${String(index).padStart(2, '0')}`,
     email: index === 0 ? null : `resident${index + 1}@example.com`,
+    monthlyMaintenance: null,
   }));
 
   let failNextReload = false;
@@ -326,12 +333,11 @@ it('loads keyset pages with Load more and shows inline refresh error', async () 
   expect(root.querySelectorAll('tr.register-row')).toHaveLength(28);
 
   failNextReload = true;
-  findButton(root, 'Add owners')?.click();
-  await vi.waitFor(() => expect(document.querySelector('#add-community-owners-form')).not.toBeNull());
+  findButton(root, 'Set same amount for all')?.click();
+  await vi.waitFor(() => expect(document.querySelector('#fill-maintenance-form')).not.toBeNull());
   harness.detectChanges();
-  const form = document.querySelector<HTMLElement>('#add-community-owners-form') as HTMLElement;
-  fillOwnerRowInputs(form, 0, { unitNumber: 'B-999', ownerName: 'New Resident', mobile: '9876543299' });
-  document.querySelector<HTMLButtonElement>('button[form="add-community-owners-form"]')?.click();
+  setField(document, '#fill-maintenance-amount', '2500');
+  document.querySelector<HTMLButtonElement>('button[form="fill-maintenance-form"]')?.click();
   await vi.waitFor(() => {
     harness.detectChanges();
     expect(root.querySelector('.register-refresh-error')).not.toBeNull();
@@ -350,6 +356,7 @@ it('debounces search, allows Rao -> empty -> Rao within 200ms, and emits once on
     ownerName: index === 0 ? 'Ananya Rao' : `Resident ${index + 1}`,
     mobile: `+9198765432${String(index).padStart(2, '0')}`,
     email: null,
+    monthlyMaintenance: null,
   }));
   const listOwnersMock = createPagedOwnersMock(manyOwners, () => false);
   const { harness } = await setupCommunitiesTest({ listOwners: listOwnersMock });
@@ -394,7 +401,7 @@ it('debounces search, allows Rao -> empty -> Rao within 200ms, and emits once on
 it('keeps dirty Add owners dialog open on backdrop click + Keep editing and warns on ambiguous discard', async () => {
   const addOwnersMock = vi.fn().mockReturnValueOnce(httpErr(503));
   const { harness } = await setupCommunitiesTest({ addOwners: addOwnersMock });
-  await harness.navigateByUrl(`/app/communities/${ID_A}`);
+  await harness.navigateByUrl(`/app/communities/${ID_A}/settings`);
   await harness.fixture.whenStable();
   harness.detectChanges();
   const root = harness.routeNativeElement as HTMLElement;

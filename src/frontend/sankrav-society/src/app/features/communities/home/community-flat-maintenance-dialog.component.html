@@ -1,0 +1,49 @@
+<ng-container *transloco="let t">
+  <ib-dialog
+    [open]="true"
+    size="sm"
+    [title]="concealed() ? t('communities.maintenance.column') : t('communities.maintenance.flatTitle', { unit: unitNumber() })"
+    [subtitle]="t('communities.maintenance.flatSubtitle')"
+    [closeLabel]="t('communities.actions.close')"
+    [busy]="saving()"
+    [dismissible]="!saving()"
+    [guardClose]="true"
+    (closed)="requestCancel()"
+  >
+    @if (concealed()) {
+      <app-session-check-notice />
+    } @else {
+      <form id="flat-maintenance-form" class="grid gap-4" novalidate (submit)="submit($event)">
+        @if (store.maintenanceError(); as errorKey) {
+          <ib-error-banner [message]="t(errorKey)" />
+        }
+        <app-maintenance-amount-field
+          inputId="flat-maintenance-amount"
+          hintKey="communities.maintenance.flatHint"
+          [value]="draft()"
+          [errorKey]="fieldError()"
+          [disabled]="saving()"
+          (valueChange)="onDraftChange($event)"
+        />
+      </form>
+    }
+
+    <ng-container ibDialogFooter>
+      <button type="button" ibButton variant="outline" [disabled]="saving()" (click)="requestCancel()">
+        {{ t('communities.actions.cancel') }}
+      </button>
+      @if (!concealed()) {
+        <button
+          type="submit"
+          form="flat-maintenance-form"
+          ibButton
+          variant="primary"
+          [disabled]="saving()"
+          [loading]="saving()"
+        >
+          {{ t('communities.actions.save') }}
+        </button>
+      }
+    </ng-container>
+  </ib-dialog>
+</ng-container>

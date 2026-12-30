@@ -196,6 +196,25 @@ export function mapRenameErrorKey(error: unknown): string {
   return 'communities.errors.renameFailed';
 }
 
+export function isUnitMissingError(error: unknown): boolean {
+  return extractErrorCode(error)?.toLowerCase() === 'community.unitmissing';
+}
+
+export function mapMaintenanceErrorKey(error: unknown): string {
+  if (isCsrfTokenFetchError(error) || isAntiforgeryError(error)) {
+    return 'communities.errors.antiforgery';
+  }
+  if (isUnitMissingError(error)) {
+    return 'communities.errors.maintenanceUnitMissing';
+  }
+  if (extractHttpStatus(error) === 400) {
+    return 'communities.validation.maintenanceInvalid';
+  }
+  return isAmbiguousTransportError(error)
+    ? 'communities.errors.maintenanceUnconfirmed'
+    : 'communities.errors.maintenanceFailed';
+}
+
 export function normalizeCommunityId(id: string): string {
   return id.trim().toLowerCase();
 }

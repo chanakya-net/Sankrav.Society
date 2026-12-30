@@ -47,6 +47,7 @@ export interface CommunityOwnerRecord {
   readonly ownerName: string;
   readonly mobile: string;
   readonly email: string | null;
+  readonly monthlyMaintenance: number | null;
 }
 
 export interface CommunityOwnersPage {
@@ -81,6 +82,27 @@ export interface AddCommunityOwnersRequest {
 export interface RenameCommunityRequest {
   readonly name: string;
   readonly version: number;
+}
+
+export interface FillMaintenanceRequest {
+  readonly amount: number;
+}
+
+export interface KeptMaintenance {
+  readonly unitNumber: string;
+  readonly amount: number;
+}
+
+export interface MaintenanceFillResult {
+  readonly filledCount: number;
+  /** Every flat that kept a different amount. `kept` lists only the first of them. */
+  readonly keptCount: number;
+  readonly kept: readonly KeptMaintenance[];
+}
+
+export interface UnitMaintenance {
+  readonly unitNumber: string;
+  readonly amount: number | null;
 }
 
 export interface ApiErrorResponse {

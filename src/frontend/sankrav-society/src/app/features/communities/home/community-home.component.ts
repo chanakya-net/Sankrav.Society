@@ -1,43 +1,30 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  Injector,
-  computed,
-  inject,
-  signal,
-  type OnDestroy,
-  type OnInit,
-} from '@angular/core';
-import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import type { CommunityOwnerRecord } from '@sankrav.society/api';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { TranslocoDirective } from '@jsverse/transloco';
-import { LucideChevronRight, LucidePencil, LucideUserPlus } from '@lucide/angular';
-import { IbButtonDirective, IbErrorBannerComponent, IbTagComponent } from '@sankrav.society/ui';
-import { map, skip } from 'rxjs';
-import { Login } from '../../../core/login';
+import { IbErrorBannerComponent } from '@sankrav.society/ui';
 import type { HasUnsavedWork } from '../communities.guards';
 import { CommunitiesStore } from '../communities.store';
+import { connectCommunityPage } from '../shared/community-page';
 import { CommunityRoleTagsComponent } from '../shared/community-role-tags.component';
-import { CommunityAddOwnersDialogComponent } from './community-add-owners-dialog.component';
+import { SessionCheckNoticeComponent } from '../shared/session-check-notice.component';
+import {
+  CommunityFillMaintenanceDialogComponent,
+  type FillMaintenanceView,
+} from './community-fill-maintenance-dialog.component';
+import { CommunityFlatMaintenanceDialogComponent } from './community-flat-maintenance-dialog.component';
 import { CommunityOwnersRegisterComponent } from './community-owners-register.component';
-import { CommunityRenameDialogComponent } from './community-rename-dialog.component';
 
 @Component({
   selector: 'app-community-home',
   standalone: true,
   imports: [
-    RouterLink,
     TranslocoDirective,
-    IbButtonDirective,
     IbErrorBannerComponent,
-    IbTagComponent,
     CommunityRoleTagsComponent,
-    CommunityAddOwnersDialogComponent,
+    CommunityFillMaintenanceDialogComponent,
+    CommunityFlatMaintenanceDialogComponent,
     CommunityOwnersRegisterComponent,
-    CommunityRenameDialogComponent,
-    LucideChevronRight,
-    LucidePencil,
-    LucideUserPlus,
+    SessionCheckNoticeComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
@@ -46,93 +33,37 @@ import { CommunityRenameDialogComponent } from './community-rename-dialog.compon
   templateUrl: './community-home.component.html',
   styleUrl: './community-home.component.scss',
 })
-export class CommunityHomeComponent implements OnInit, OnDestroy, HasUnsavedWork {
+export class CommunityHomeComponent implements HasUnsavedWork {
   protected readonly store = inject(CommunitiesStore);
-  private readonly login = inject(Login);
-  protected readonly sessionConcealed = this.login.sensitiveViewConcealed;
-  protected readonly sessionShowRetry = this.login.showReverifyRetry;
-  protected readonly registerConcealed = computed(
-    () => this.login.sensitiveViewConcealed() || this.store.ownersReverifyRequired(),
-  );
-  private readonly route = inject(ActivatedRoute);
-  private readonly injector = inject(Injector);
 
-  protected readonly renameOpen = signal(false);
-  protected readonly renameDirty = signal(false);
-  protected readonly addOwnersOpen = signal(false);
-  protected readonly addOwnersDirty = signal(false);
+  protected readonly fillMaintenanceView = signal<FillMaintenanceView | null>(null);
+  protected readonly flatToEdit = signal<CommunityOwnerRecord | null>(null);
+  protected readonly maintenanceDirty = signal(false);
   protected readonly detail = computed(() => this.store.activeDetail());
+  protected readonly showMemberNote = computed(
+    () => !this.store.canManageOwners() && this.store.accessSuspendedForId() === null,
+  );
 
-  protected readonly createReturnState = computed(() => {
-    const current = this.detail();
-    return current ? { returnTo: `/app/communities/${current.id}` } : { returnTo: '/app/communities' };
+  protected readonly page = connectCommunityPage({
+    register: 'rows',
+    closeDialogs: () => this.closeMaintenance(),
   });
 
-  constructor() {
-    toObservable(this.login.sessionEpoch)
-      .pipe(skip(1), takeUntilDestroyed())
-      .subscribe(() => this.resetDialogs());
-    toObservable(this.store.accessGeneration)
-      .pipe(skip(1), takeUntilDestroyed())
-      .subscribe(() => this.resetDialogs());
-  }
-
-  private resetDialogs(): void {
-    this.renameOpen.set(false);
-    this.renameDirty.set(false);
-    this.addOwnersOpen.set(false);
-    this.addOwnersDirty.set(false);
-  }
-
-  ngOnInit(): void {
-    const id$ = this.route.paramMap.pipe(
-      map(params => {
-        this.resetDialogs();
-        return params.get('id');
-      }),
-    );
-    this.store.loadDetail(id$, { injector: this.injector });
-  }
-
-  ngOnDestroy(): void {
-    this.store.leaveHome();
-  }
-
   isSaving(): boolean {
-    return (
-      this.store.renameStatus() === 'submitting' ||
-      this.store.addOwnersStatus() === 'submitting'
-    );
+    return this.store.maintenanceStatus() === 'submitting';
   }
 
   isDirty(): boolean {
-    return (
-      (this.renameOpen() && this.store.canRename() && this.renameDirty()) ||
-      (this.addOwnersOpen() && this.store.canManageOwners() && this.addOwnersDirty())
-    );
-  }
-
-  hasAmbiguousRetry(): boolean {
-    return (
-      this.addOwnersOpen() &&
-      this.store.canManageOwners() &&
-      this.store.hasAmbiguousAddOwnersRetry()
-    );
+    return this.store.canManageOwners() && this.maintenanceDirty();
   }
 
   discardMessageKey(): string {
-    if (this.addOwnersOpen() && this.store.canManageOwners() && this.addOwnersDirty()) {
-      return this.store.hasAmbiguousAddOwnersRetry()
-        ? 'communities.confirm.discardAddOwnersAmbiguousMessage'
-        : 'communities.confirm.discardAddOwnersMessage';
-    }
-    return 'communities.confirm.discardRenameMessage';
+    return 'communities.confirm.discardMaintenanceMessage';
   }
 
   clearUnsavedWork(): void {
-    this.resetDialogs();
-    this.store.clearRenameState();
-    this.store.clearAddOwnersState();
+    this.closeMaintenance();
+    this.store.clearMaintenanceState();
   }
 
   protected onBeforeUnload(event: BeforeUnloadEvent): void {
@@ -141,48 +72,22 @@ export class CommunityHomeComponent implements OnInit, OnDestroy, HasUnsavedWork
     }
   }
 
-  protected openAddOwners(): void {
-    if (!this.store.canManageOwners() || this.isSaving()) {
-      return;
-    }
-    this.addOwnersDirty.set(false);
-    this.addOwnersOpen.set(true);
-  }
-
-  protected closeAddOwners(): void {
-    this.addOwnersOpen.set(false);
-    this.addOwnersDirty.set(false);
-  }
-
-  protected openRename(): void {
-    if (!this.store.canRename() || this.isSaving()) {
-      return;
-    }
-    this.renameDirty.set(false);
-    this.renameOpen.set(true);
-  }
-
-  protected closeRename(): void {
-    this.renameOpen.set(false);
-    this.renameDirty.set(false);
-  }
-
-  protected retry(): void {
-    const currentId = this.route.snapshot.paramMap.get('id');
-    if (currentId) {
-      this.store.loadDetail(currentId);
+  protected openFillMaintenance(view: FillMaintenanceView): void {
+    if (this.store.canManageOwners() && !this.isSaving()) {
+      this.fillMaintenanceView.set(view);
     }
   }
 
-  protected retryOwners(): void {
-    const current = this.detail();
-    if (current && this.store.canManageOwners()) {
-      this.store.loadOwners({
-        communityId: current.id,
-        query: this.store.ownersQuery(),
-        reverify: this.store.ownersReverifyRequired(),
-      });
+  protected openFlatMaintenance(flat: CommunityOwnerRecord): void {
+    if (this.store.canManageOwners() && !this.isSaving()) {
+      this.flatToEdit.set(flat);
     }
+  }
+
+  protected closeMaintenance(): void {
+    this.fillMaintenanceView.set(null);
+    this.flatToEdit.set(null);
+    this.maintenanceDirty.set(false);
   }
 
   protected onOwnersSearch(query: string): void {
@@ -191,9 +96,5 @@ export class CommunityHomeComponent implements OnInit, OnDestroy, HasUnsavedWork
 
   protected onLoadMoreOwners(): void {
     this.store.loadMoreOwners();
-  }
-
-  protected retrySession(): void {
-    void this.login.revalidate();
   }
 }

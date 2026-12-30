@@ -23,6 +23,7 @@ import {
   LucidePanelLeftClose,
   LucidePanelLeftOpen,
   LucidePlus,
+  LucideSettings,
   LucideX,
 } from '@lucide/angular';
 import {
@@ -74,6 +75,7 @@ import { CommunitySwitcherComponent } from './home/community-switcher.component'
     LucidePanelLeftClose,
     LucidePanelLeftOpen,
     LucidePlus,
+    LucideSettings,
     LucideX,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -106,11 +108,22 @@ export class CommunitiesShellComponent {
 
   protected readonly isListRoute = computed(() => this.routePath() === '/app/communities');
 
-  protected readonly isHomeRoute = computed(
-    () => !this.isCreateRoute() && !this.isListRoute() && this.routePath().startsWith('/app/communities/'),
+  protected readonly isSettingsRoute = computed(() =>
+    /^\/app\/communities\/[^/]+\/settings$/.test(this.routePath()),
   );
 
-  protected readonly activeHome = computed(() => (this.isHomeRoute() ? this.activeDetail() : null));
+  protected readonly isHomeRoute = computed(
+    () =>
+      !this.isCreateRoute() &&
+      !this.isListRoute() &&
+      !this.isSettingsRoute() &&
+      this.routePath().startsWith('/app/communities/'),
+  );
+
+  /** The open community on its home or settings page. */
+  protected readonly openCommunity = computed(() =>
+    this.isHomeRoute() || this.isSettingsRoute() ? this.activeDetail() : null,
+  );
 
   protected readonly homeTarget = computed(() => {
     const active = this.activeDetail();
@@ -118,12 +131,12 @@ export class CommunitiesShellComponent {
   });
 
   protected readonly brandTarget = computed(() => {
-    const active = this.activeHome();
+    const active = this.openCommunity();
     return active ? ['/app/communities', active.id] : ['/app/communities'];
   });
 
   protected readonly createReturnState = computed(() => {
-    const active = this.activeHome();
+    const active = this.openCommunity();
     return active ? { returnTo: `/app/communities/${active.id}` } : { returnTo: '/app/communities' };
   });
 
@@ -133,6 +146,9 @@ export class CommunitiesShellComponent {
     }
     if (this.isListRoute()) {
       return { key: 'communities.list.title', text: null };
+    }
+    if (this.isSettingsRoute()) {
+      return { key: 'communities.settings.title', text: null };
     }
     const active = this.activeDetail();
     if (active) {
@@ -175,6 +191,13 @@ export class CommunitiesShellComponent {
         tone: 'success' as const,
         key: 'communities.notices.renamed',
         params: { name: notice.name },
+      };
+    }
+    if (notice.kind === 'maintenanceSaved') {
+      return this.store.registerConcealed() ? null : {
+        tone: 'success' as const,
+        key: 'communities.notices.maintenanceSaved',
+        params: { unit: notice.unitNumber },
       };
     }
     return {

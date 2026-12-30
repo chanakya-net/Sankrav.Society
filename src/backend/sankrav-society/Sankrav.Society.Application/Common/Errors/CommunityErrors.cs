@@ -10,6 +10,9 @@ public static partial class Errors
             Error.Validation("Community.InvalidOwners", "Check owner details.", new() { ["fields"] = fields });
         public static Error UnitExists(string[] fields) =>
             Error.Conflict("Community.UnitExists", "Unit already registered.", new() { ["fields"] = fields });
+        public static Error InvalidMaintenance(string[] fields) =>
+            Error.Validation("Community.InvalidMaintenance", "Check the maintenance amount.", new() { ["fields"] = fields });
+        public static Error UnitMissing => Error.NotFound("Community.UnitMissing", "Unit unavailable.");
         public static Error Csrf => Error.Forbidden("Community.Csrf", "Refresh the form.");
         public static Error Missing => Error.NotFound("Community.Missing", "Community unavailable.");
         public static Error Denied => Error.Forbidden("Community.Denied", "Administrator access required.");

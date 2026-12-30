@@ -11,7 +11,7 @@
       <ib-error-banner
         [message]="t(store.detailError() ?? 'communities.errors.detailUnavailable')"
         [retryLabel]="t('communities.actions.retry')"
-        (retry)="retry()"
+        (retry)="page.retryDetail()"
       />
     </section>
   } @else if (detail(); as current) {
@@ -25,195 +25,21 @@
           [ariaLabel]="t('communities.home.rolesLabel')"
         />
       </div>
-
-      @if (store.canManageOwners() || store.canRename()) {
-        <div class="ib-page-header__actions">
-          @if (store.canManageOwners()) {
-            <button
-              type="button"
-              ibButton
-              variant="primary"
-              size="sm"
-              [disabled]="isSaving() || registerConcealed()"
-              (click)="openAddOwners()"
-            >
-              <svg lucideUserPlus [size]="15" aria-hidden="true" />
-              <span>{{ t('communities.actions.addOwners') }}</span>
-            </button>
-          }
-
-          @if (store.canRename()) {
-            <button
-              type="button"
-              ibButton
-              variant="secondary"
-              size="sm"
-              [disabled]="isSaving()"
-              (click)="openRename()"
-            >
-              <svg lucidePencil [size]="15" aria-hidden="true" />
-              <span>{{ t('communities.actions.rename') }}</span>
-            </button>
-          }
-        </div>
-      }
     </header>
 
-    <div class="home-grid">
-      <section class="home-panel" aria-labelledby="workspace-overview-heading">
-        <div class="home-panel__head">
-          <h2 id="workspace-overview-heading" class="ib-panel__title">{{ t('communities.home.workspaceTitle') }}</h2>
-          <ib-tag tone="success" [dot]="true">{{ t('communities.home.activeInTab') }}</ib-tag>
-        </div>
-
-        <div class="home-panel__body">
-          <dl class="summary-dl">
-            <div class="summary-dl__item summary-dl__item--wide">
-              <dt>{{ t('communities.home.displayNameLabel') }}</dt>
-              <dd>{{ current.name }}</dd>
-            </div>
-
-            <div class="summary-dl__item">
-              <dt>{{ t('communities.home.rolesLabel') }}</dt>
-              <dd>
-                <app-community-role-tags [roles]="current.roles" />
-              </dd>
-            </div>
-
-            <div class="summary-dl__item">
-              <dt>{{ t('communities.home.workspaceScopeLabel') }}</dt>
-              <dd>{{ t('communities.home.workspaceScopeValue') }}</dd>
-            </div>
-
-            @if (store.canManageOwners()) {
-              <div class="summary-dl__item">
-                <dt>{{ t('communities.home.registeredFlatsLabel') }}</dt>
-                <dd class="ib-num">
-                  @if (registerConcealed()) {
-                    {{
-                      t(
-                        sessionShowRetry() || (!sessionConcealed() && store.ownersStatus() === 'error')
-                          ? 'communities.home.registeredFlatsUnavailable'
-                          : 'communities.home.registeredFlatsLoading'
-                      )
-                    }}
-                  } @else if (store.ownersStatus() === 'loading' && store.ownersCount() === 0) {
-                    {{ t('communities.home.registeredFlatsLoading') }}
-                  } @else if (store.ownersStatus() === 'error' && store.ownersCount() === 0) {
-                    {{ t('communities.home.registeredFlatsUnavailable') }}
-                  } @else if (store.ownersCount() === 0) {
-                    {{ t('communities.home.registeredFlatsZero') }}
-                  } @else if (store.ownersCount() === 1) {
-                    {{ t('communities.home.registeredFlatsOne') }}
-                  } @else {
-                    {{ t('communities.home.registeredFlatsMany', { count: store.ownersCount() }) }}
-                  }
-                </dd>
-              </div>
-            }
-
-            @if (store.activeReference(); as ref) {
-              <div class="summary-dl__item">
-                <dt>{{ t('communities.home.referenceFieldLabel') }}</dt>
-                <dd class="ib-num">{{ t('communities.home.referenceLabel', { ref }) }}</dd>
-              </div>
-            }
-          </dl>
-
-          <div class="home-divider" role="separator"></div>
-
-          <p class="home-note text-sm leading-relaxed">
-            {{ t(store.canRename() ? 'communities.home.adminRoleHint' : 'communities.home.memberRoleHint') }}
-          </p>
-        </div>
+    @if (showMemberNote()) {
+      <section class="home-panel p-5">
+        <p class="home-note text-sm leading-relaxed">{{ t('communities.home.memberNote') }}</p>
       </section>
-
-      <section class="home-panel" aria-labelledby="workspace-actions-heading">
-        <div class="home-panel__head">
-          <h2 id="workspace-actions-heading" class="ib-panel__title">{{ t('communities.home.actionsTitle') }}</h2>
-        </div>
-
-        <div class="home-actions">
-          @if (store.canManageOwners()) {
-            <button
-              type="button"
-              class="home-action-row"
-              [disabled]="isSaving() || registerConcealed()"
-              (click)="openAddOwners()"
-            >
-              <span class="home-action-row__copy">
-                <span class="home-action-row__title">{{ t('communities.home.addOwnersActionTitle') }}</span>
-                <span class="home-action-row__desc">{{ t('communities.home.addOwnersActionDesc') }}</span>
-              </span>
-              <svg lucideChevronRight [size]="16" class="home-action-row__arrow" aria-hidden="true" />
-            </button>
-          }
-
-          @if (store.canRename()) {
-            <button type="button" class="home-action-row" [disabled]="isSaving()" (click)="openRename()">
-              <span class="home-action-row__copy">
-                <span class="home-action-row__title">{{ t('communities.home.renameActionTitle') }}</span>
-                <span class="home-action-row__desc">{{ t('communities.home.renameActionDesc') }}</span>
-              </span>
-              <svg lucideChevronRight [size]="16" class="home-action-row__arrow" aria-hidden="true" />
-            </button>
-          }
-
-          <a class="home-action-row" routerLink="/app/communities">
-            <span class="home-action-row__copy">
-              <span class="home-action-row__title">{{ t('communities.home.allCommunitiesActionTitle') }}</span>
-              <span class="home-action-row__desc">{{ t('communities.home.allCommunitiesActionDesc') }}</span>
-            </span>
-            <svg lucideChevronRight [size]="16" class="home-action-row__arrow" aria-hidden="true" />
-          </a>
-
-          <a class="home-action-row" routerLink="/app/communities/new" [state]="createReturnState()">
-            <span class="home-action-row__copy">
-              <span class="home-action-row__title">{{ t('communities.home.addActionTitle') }}</span>
-              <span class="home-action-row__desc">{{ t('communities.home.addActionDesc') }}</span>
-            </span>
-            <svg lucideChevronRight [size]="16" class="home-action-row__arrow" aria-hidden="true" />
-          </a>
-        </div>
-      </section>
-    </div>
+    }
 
     @if (store.canManageOwners()) {
-      @if (sessionConcealed()) {
-        <section class="home-panel p-5" aria-labelledby="session-reverify-heading">
-          <h2 id="session-reverify-heading" class="ib-panel__title mb-3">
+      @if (store.registerConcealed()) {
+        <section class="home-panel p-5" aria-labelledby="register-concealed-heading">
+          <h2 id="register-concealed-heading" class="ib-panel__title mb-3">
             {{ t('communities.ownersRegister.title') }}
           </h2>
-          @if (sessionShowRetry()) {
-            <ib-error-banner
-              [message]="t('communities.errors.sessionReverify')"
-              [retryLabel]="t('communities.actions.retry')"
-              (retry)="retrySession()"
-            />
-          } @else {
-            <div class="flex items-center gap-3 py-2" role="status" aria-live="polite">
-              <span class="ib-spinner" aria-hidden="true"></span>
-              <span>{{ t('communities.errors.sessionVerifying') }}</span>
-            </div>
-          }
-        </section>
-      } @else if (store.ownersReverifyRequired()) {
-        <section class="home-panel p-5" aria-labelledby="owners-reverify-heading">
-          <h2 id="owners-reverify-heading" class="ib-panel__title mb-3">
-            {{ t('communities.ownersRegister.title') }}
-          </h2>
-          @if (store.ownersStatus() === 'error') {
-            <ib-error-banner
-              [message]="t(store.ownersError() ?? 'communities.errors.ownersLoadUnavailable')"
-              [retryLabel]="t('communities.actions.retry')"
-              (retry)="retryOwners()"
-            />
-          } @else {
-            <div class="flex items-center gap-3 py-2" role="status" aria-live="polite">
-              <span class="ib-spinner" aria-hidden="true"></span>
-              <span>{{ t('communities.ownersRegister.loading') }}</span>
-            </div>
-          }
+          <app-session-check-notice />
         </section>
       } @else {
         <app-community-owners-register
@@ -227,33 +53,37 @@
           [status]="store.ownersStatus()"
           [errorKey]="store.ownersError()"
           [saving]="isSaving()"
-          (retry)="retryOwners()"
-          (addOwners)="openAddOwners()"
+          (retry)="store.retryOwners()"
           (searchChange)="onOwnersSearch($event)"
           (loadMore)="onLoadMoreOwners()"
+          [review]="store.maintenanceReview()"
+          (fillMaintenance)="openFillMaintenance('form')"
+          (viewKept)="openFillMaintenance('review')"
+          (dismissKept)="store.dismissMaintenanceReview()"
+          (editMaintenance)="openFlatMaintenance($event)"
         />
       }
     }
 
-    @defer (when addOwnersOpen() && store.canManageOwners()) {
-      @if (addOwnersOpen() && store.canManageOwners()) {
-        <app-community-add-owners-dialog
+    @defer (when fillMaintenanceView() !== null && store.canManageOwners()) {
+      @if (store.canManageOwners() && fillMaintenanceView(); as view) {
+        <app-community-fill-maintenance-dialog
           [communityId]="current.id"
-          [communityName]="current.name"
-          (dirtyChange)="addOwnersDirty.set($event)"
-          (closed)="closeAddOwners()"
+          [initialView]="view"
+          (dirtyChange)="maintenanceDirty.set($event)"
+          (closed)="closeMaintenance()"
         />
       }
     }
 
-    @defer (when renameOpen() && store.canRename()) {
-      @if (renameOpen() && store.canRename()) {
-        <app-community-rename-dialog
+    @defer (when flatToEdit() !== null && store.canManageOwners()) {
+      @if (store.canManageOwners() && flatToEdit(); as flat) {
+        <app-community-flat-maintenance-dialog
           [communityId]="current.id"
-          [initialName]="current.name"
-          [initialVersion]="current.version"
-          (dirtyChange)="renameDirty.set($event)"
-          (closed)="closeRename()"
+          [unitNumber]="flat.unitNumber"
+          [initialAmount]="flat.monthlyMaintenance"
+          (dirtyChange)="maintenanceDirty.set($event)"
+          (closed)="closeMaintenance()"
         />
       }
     }

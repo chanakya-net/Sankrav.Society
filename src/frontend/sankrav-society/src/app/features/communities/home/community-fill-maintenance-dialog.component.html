@@ -1,0 +1,75 @@
+<ng-container *transloco="let t">
+  <ib-dialog
+    [open]="true"
+    size="sm"
+    [title]="t(view() === 'form' ? 'communities.maintenance.fillTitle' : 'communities.maintenance.reviewTitle')"
+    [subtitle]="view() === 'form' ? t('communities.maintenance.fillSubtitle') : ''"
+    [closeLabel]="t('communities.actions.close')"
+    [busy]="saving()"
+    [dismissible]="!saving()"
+    [guardClose]="true"
+    (closed)="requestCancel()"
+  >
+    @if (concealed()) {
+      <app-session-check-notice />
+    } @else if (view() === 'form') {
+      <form id="fill-maintenance-form" class="grid gap-4" novalidate (submit)="submit($event)">
+        @if (store.maintenanceError(); as errorKey) {
+          <ib-error-banner [message]="t(errorKey)" />
+        }
+        <app-maintenance-amount-field
+          inputId="fill-maintenance-amount"
+          hintKey="communities.maintenance.fillHint"
+          [value]="draft()"
+          [errorKey]="fieldError()"
+          [disabled]="saving()"
+          (valueChange)="onDraftChange($event)"
+        />
+      </form>
+    } @else {
+      <div class="grid gap-3">
+        <p class="fill-summary" role="status">{{ t(filledKey(), { count: filledCount() }) }}</p>
+        @if (keptRows().length > 0) {
+          <p id="kept-maintenance-note" class="fill-note">{{ t('communities.maintenance.keptNote') }}</p>
+          <ul class="kept-list" tabindex="0" aria-labelledby="kept-maintenance-note">
+            @for (row of keptRows(); track row.unitNumber) {
+              <li class="kept-list__item">
+                <span class="kept-list__unit">{{ row.unitNumber }}</span>
+                <span class="ib-num">{{ t('communities.maintenance.keptAmount', { amount: row.amount }) }}</span>
+              </li>
+            }
+          </ul>
+          @if (unlistedCount() > 0) {
+            <p class="fill-note">{{ t('communities.maintenance.keptMore', { count: unlistedCount() }) }}</p>
+          }
+        } @else {
+          <p class="fill-note">{{ t('communities.maintenance.keptNone') }}</p>
+        }
+      </div>
+    }
+
+    <ng-container ibDialogFooter>
+      @if (view() === 'review') {
+        <button #doneButton type="button" ibButton variant="primary" (click)="finishClose()">
+          {{ t('communities.maintenance.done') }}
+        </button>
+      } @else {
+        <button type="button" ibButton variant="outline" [disabled]="saving()" (click)="requestCancel()">
+          {{ t('communities.actions.cancel') }}
+        </button>
+        @if (!concealed()) {
+          <button
+            type="submit"
+            form="fill-maintenance-form"
+            ibButton
+            variant="primary"
+            [disabled]="saving()"
+            [loading]="saving()"
+          >
+            {{ t('communities.maintenance.fillConfirm') }}
+          </button>
+        }
+      }
+    </ng-container>
+  </ib-dialog>
+</ng-container>
